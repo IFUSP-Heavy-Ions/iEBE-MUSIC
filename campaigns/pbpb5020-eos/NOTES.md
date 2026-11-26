@@ -465,7 +465,12 @@ closure test against the lattice point, not a fit to data.
       regenerated 2026-11-25 with the adaptive box (the fixed-box ones are in
       dps_fixed_box_20251125)
 - [x] hydro box per event: calibrated on all 51 points, validated with SMASH
-- [ ] image with the adaptive-box driver (6e1441a or later): not built yet
+- [x] campaign image iebe-music_full_ca5941d_c6b1073f.sif (md5 c6b1073f...),
+      published on OSDF 2026-11-26: the adaptive-box driver. Four SMASH events
+      (dp 19 x2, one through a retry, dp 23, dp 51) bit-identical to image
+      3977465 with the same driver mounted
+- [ ] OSG smoke test of that image: cluster 16222521, positions 0-29 of the
+      ranked list at the lattice point, output smoke_ca5941d/dp0051
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over

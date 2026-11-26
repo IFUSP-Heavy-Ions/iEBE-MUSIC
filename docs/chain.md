@@ -129,6 +129,13 @@ x86-64-v2 workers; the production image is
 SMASH for the baseline x86-64. Every non-SMASH reference run is bit-identical
 to `ca8b92d`; SMASH runs are bit-identical except for ~1e-9 relative changes in
 a few Pb-Pb Q-vector and HBT entries (no FMA).
+The campaign runs on `iebe-music_full_ca5941d_c6b1073f.sif`, md5
+`c6b1073fa7beba5c74c8dd59691b61b8`, 768,724,992 bytes (published 2026-11-26):
+framework `ca5941d`, which adds the per-EoS adaptive grid with a retry at the
+boundary. No physics code changed: iSS, the afterburner toolkit and TRENTo
+have the same md5 as in `3977465` (MUSIC and SMASH stamp their build), and
+four Pb-Pb SMASH events are bit-identical to `3977465` running the same
+driver, one of them through a retry.
 
 ## 4. How a run is made
 
