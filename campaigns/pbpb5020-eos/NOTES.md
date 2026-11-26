@@ -469,8 +469,18 @@ closure test against the lattice point, not a fit to data.
       published on OSDF 2026-11-26: the adaptive-box driver. Four SMASH events
       (dp 19 x2, one through a retry, dp 23, dp 51) bit-identical to image
       3977465 with the same driver mounted
-- [ ] OSG smoke test of that image: cluster 16222521, positions 0-29 of the
-      ranked list at the lattice point, output smoke_ca5941d/dp0051
+- [x] OSG smoke test of that image: cluster 16222521, positions 0-29 of the
+      ranked list at the lattice point, output smoke_ca5941d/dp0051. 3 jobs,
+      30 events, all `ok` and `match`, every box right at the first attempt
+      (rule eos:aab8b03e1be8aea1; half-widths 8.8-16.0 fm, mean area 0.55 of
+      +-20 fm, smallest clearance 0.96 fm); wall 1.38-1.59 h per job of 10,
+      peak memory 440-489 MB. Merged with `merge_qn.py --first 30`:
+      /data/mluzum/pbpb5020_eos/smoke_ca5941d/dp0051_first30.h5
+- [ ] lattice point, whole list: cluster 16223306 (2026-11-26), 4,073 jobs of
+      10 list positions (the last holds 3), batch name
+      iEBEMUSIC_pbpb5020eos_lat_dp0051, submit files in
+      /home/matthew.luzum/pbpb5020_eos/prod_lat_stage, output
+      /ospool/ap40/data/matthew.luzum/pbpb5020_eos/prod/dp0051
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
