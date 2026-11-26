@@ -480,7 +480,17 @@ closure test against the lattice point, not a fit to data.
       10 list positions (the last holds 3), batch name
       iEBEMUSIC_pbpb5020eos_lat_dp0051, submit files in
       /home/matthew.luzum/pbpb5020_eos/prod_lat_stage, output
-      /ospool/ap40/data/matthew.luzum/pbpb5020_eos/prod/dp0051
+      /ospool/ap40/data/matthew.luzum/pbpb5020_eos/prod/dp0051. All jobs
+      were running within 50 minutes. First 160 archives: 1,600 events, all
+      `ok` and `match`, 2 boxes enlarged once (0.13%), mean area 0.53 of
+      +-20 fm, largest half-width 18.0 fm; wall 0.96 h mean (the fast hosts
+      finish first), peak memory 733 MB
+- [ ] design points 1-50, stage 1 (list positions 0-9,999): clusters
+      16223606 (dp 1) to 16223655 (dp 50), in order, 1,000 jobs of 10
+      positions each, batch names iEBEMUSIC_pbpb5020eos_s1_dpNNNN, submit
+      files in /home/matthew.luzum/pbpb5020_eos/prod_s1_stage (cluster list
+      in clusters_s1.txt there), output .../prod/dpNNNN. Merge with
+      `merge_qn.py --selection .../selection_ranked/sel --first 10000`
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
