@@ -189,12 +189,25 @@ def merge(src_dir, out_path, selection=None, first_n=None):
             hg = out.create_group("hydro")
             for k, val in h0["hydro"].attrs.items():
                 hg.attrs[k] = val
-        # largest number of hydro times over all files
+        # largest number of hydro times over all files; the same pass checks
+        # every file's grid, so that all bad files are named before anything
+        # is written (one worker's arithmetic fault spoiled one file in 40,723)
         T = 0
-        for f in files.values():
-            with h5py.File(f, "r") as h:
+        bad = []
+        for ev in sorted(files):
+            with h5py.File(files[ev], "r") as h:
                 if "hydro/tau" in h:
                     T = max(T, h["hydro/tau"].shape[1])
+                try:
+                    check_grid(h, h0, files[ev], variants)
+                except ValueError as err:
+                    bad.append(str(err))
+        if bad:
+            raise ValueError(
+                "%d of %d files have a grid unlike the first file's (%s); "
+                "re-run their events:\n  %s%s"
+                % (len(bad), len(files), first, "\n  ".join(bad[:20]),
+                   "\n  ..." if len(bad) > 20 else ""))
 
         e = out.create_group("events")
         ds = {"event_id": create(e, "event_id", (n,), np.int64),
@@ -335,8 +348,13 @@ def main():
     args = ap.parse_args()
     if args.first is not None and not args.selection:
         ap.error("--first needs --selection")
-    sys.exit(merge(args.source_dir, args.output_h5, args.selection,
-                   args.first))
+    try:
+        rc = merge(args.source_dir, args.output_h5, args.selection, args.first)
+    finally:
+        # a failed merge leaves no partial file behind
+        if os.path.exists(args.output_h5 + ".tmp"):
+            os.remove(args.output_h5 + ".tmp")
+    sys.exit(rc)
 
 
 if __name__ == "__main__":

@@ -476,7 +476,7 @@ closure test against the lattice point, not a fit to data.
       +-20 fm, smallest clearance 0.96 fm); wall 1.38-1.59 h per job of 10,
       peak memory 440-489 MB. Merged with `merge_qn.py --first 30`:
       /data/mluzum/pbpb5020_eos/smoke_ca5941d/dp0051_first30.h5
-- [ ] lattice point, whole list: cluster 16223306 (2026-11-26), 4,073 jobs of
+- [x] lattice point, whole list: cluster 16223306 (2026-11-26), 4,073 jobs of
       10 list positions (the last holds 3), batch name
       iEBEMUSIC_pbpb5020eos_lat_dp0051, submit files in
       /home/matthew.luzum/pbpb5020_eos/prod_lat_stage, output
@@ -484,13 +484,30 @@ closure test against the lattice point, not a fit to data.
       were running within 50 minutes. First 160 archives: 1,600 events, all
       `ok` and `match`, 2 boxes enlarged once (0.13%), mean area 0.53 of
       +-20 fm, largest half-width 18.0 fm; wall 0.96 h mean (the fast hosts
-      finish first), peak memory 733 MB
+      finish first), peak memory 733 MB.
+      Complete 2026-11-27: 4,073 archives, 40,723 events, every list entry
+      `ok` and `match`; 72 boxes enlarged once (0.18%), half-widths
+      7.2-18.8 fm (mean 14.7), smallest clearance 0.31 fm, MUSIC 283 s mean.
+      Two repairs (docs/osg_operations.md has both stories):
+      job 190 computed for 20 h without finishing and was held at the pool's
+      limit; released, it finished on another node. Jobs 1447 and 1498 ran on
+      a node with faulty arithmetic (uct2-c590.mwt2.org; event 12445208 had a
+      wrong HBT q grid, which merge_qn.py refused); both jobs are replaced by
+      re-runs in the image on the local host,
+      /data/mluzum/pbpb5020_eos/prod/repairs_dp0051 (README there).
+      Raw archives: /data/mluzum/pbpb5020_eos/prod/dp0051_lat_bundle.tar
+      (md5 0c5c85b1...). Merged (no `--first`):
+      /data/mluzum/pbpb5020_eos/merged/dp0051.h5 (10.3 GB, md5 5204b662...)
 - [ ] design points 1-50, stage 1 (list positions 0-9,999): clusters
       16223606 (dp 1) to 16223655 (dp 50), in order, 1,000 jobs of 10
       positions each, batch names iEBEMUSIC_pbpb5020eos_s1_dpNNNN, submit
       files in /home/matthew.luzum/pbpb5020_eos/prod_s1_stage (cluster list
       in clusters_s1.txt there), output .../prod/dpNNNN. Merge with
-      `merge_qn.py --selection .../selection_ranked/sel --first 10000`
+      `merge_qn.py --selection .../selection_ranked/sel --first 10000`.
+      2026-11-27 07:00: 14,447 of 50,000 archives. dp0003 jobs 573 and 715
+      ran on the faulty node of the lattice point, two hours later; re-runs
+      of both are bit-identical, nothing to replace. dp1 job 479 hit the
+      20 h limit once and was released
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over

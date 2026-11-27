@@ -154,6 +154,15 @@ kept with its record, e.g. `campaigns/zr96-c2/operations/`.
   deterministic events again and only wastes core-hours. Practical consequence: the queue
   self-refills to ~50k from already-submitted work, so a tranche larger than the remaining
   headroom is safe to submit in one go.
+- **A cluster stopped by the cap does not always refill by itself.** With `max_idle` in the
+  submit file the jobs are created by the cluster's job factory, and a factory that was
+  refused at the cap is only looked at again when one of that cluster's *own* jobs changes
+  state. A cluster whose few existing jobs are all idle therefore stays where it stopped,
+  however much room appears (2026-11-26: four clusters sat at 99, 20, 13 and 8 of 1,000
+  jobs for hours with the owner total at 46,000). `condor_q -factory` shows it: the cluster
+  is complete when NEXTID equals LIMIT. To restart one, hold and release one of its idle
+  jobs by explicit id (`condor_hold <cluster>.<proc>; condor_release <cluster>.<proc>`);
+  the factory fills the cluster within a minute. Do not resubmit.
 - **Never put `checkpoint_exit_code` in an OSG submit file.** A submit file
   carrying it makes the schedd inject `TARGET.HasSelfCheckpointTransfers` into
   the job's Requirements.  Nothing in the pool advertises that attribute, so
@@ -217,3 +226,27 @@ kept with its record, e.g. `campaigns/zr96-c2/operations/`.
   change the queue line to `queue 1`. Leaving `queue 100` in place submits 100 identical jobs that
   all write the same archive -- the result is correct but costs 100x the core-hours (done once:
   five repairs, 499 redundant jobs).
+- **About 1 job in 10,000 never finishes: it computes until the pool's 20 h limit holds it
+  (`HoldReasonCode 47`, "exceeded allowed execute duration").** Seen in pbpb5020-eos: of the
+  first 17,453 finished jobs the longest took 5.1 h (median 1.3 h), while two sat at
+  constant memory for 20 h (lattice job 190, dp1 job 479), on different sites. The job
+  returns nothing (output is transferred on exit only). It is not the events: the same ten
+  events finished in 52 min in the image on a local host, and the released job finished on
+  another node. `condor_release <cluster>.<proc>` (with `JobPrio 100`) is the whole remedy;
+  `condor_ssh_to_job` and `condor_tail` both returned nothing for such a job, so which code
+  spins is not known.
+- **A worker can return wrong numbers, and only some of them are detectable.** One MWT2
+  node (`uct2-c590.mwt2.org`, 2026-11-26 05:40-07:31 AP time) ran two lattice jobs with
+  intermittently faulty floating point: one event's HBT q grid was written with direction
+  norms off by up to 0.29 and bin edges wrong in the low 32 bits (plain `np.linspace` and
+  `np.linalg.norm` of constants), two more events differ from a re-run by 1e-8..1e-3
+  with identical particles, and one job's hydro differs in the last digits where the other
+  job on the same node is bit-identical to the re-run. Two hours later the same node gave
+  two jobs that are bit-identical to a re-run. `merge_qn.py` compares every file's grid
+  with the first file's and names all offenders before it writes anything, which is the
+  only automatic check: 1 file in 40,723 tripped it. When it does, look up the node
+  (`condor_history <cluster>.<proc> -af LastRemoteHost`), list everything else that node
+  ran (`regexp("<node>", LastRemoteHost)` with the campaign's batch names), re-run those
+  jobs in the image (local re-runs of good jobs from that node are bit-identical, so the
+  comparison is exact) and replace the whole job, not just the event that tripped the
+  check. Keep the replacements next to the raw archives with a README.
