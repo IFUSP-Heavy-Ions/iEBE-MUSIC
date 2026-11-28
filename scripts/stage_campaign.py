@@ -90,6 +90,9 @@ def main():
     ap.add_argument("--disk", default="4",
                     help="per-job scratch request in GB; 2 GB is exceeded by "
                          "20-event jobs (hydro intermediate files)")
+    ap.add_argument("--exclude-hosts", default="",
+                    help="comma-separated worker nodes (Machine names) kept "
+                         "out of the jobs' Requirements")
     ap.add_argument("--chunk", type=int, default=50, help="design points per submission chunk")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -155,6 +158,8 @@ def main():
             ]
             if event_list:
                 cmd += ["-event_list", os.path.abspath(event_list)]
+            if args.exclude_hosts:
+                cmd += ["-exclude_hosts", args.exclude_hosts]
             r = subprocess.run(cmd, cwd=odir, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL)
             if r.returncode != 0:

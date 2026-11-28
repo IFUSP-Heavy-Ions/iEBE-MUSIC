@@ -250,3 +250,17 @@ kept with its record, e.g. `campaigns/zr96-c2/operations/`.
   jobs in the image (local re-runs of good jobs from that node are bit-identical, so the
   comparison is exact) and replace the whole job, not just the event that tripped the
   check. Keep the replacements next to the raw archives with a README.
+  **Exclude such a node at once; it does not recover.** The same node was left in and two
+  days later (2026-11-28) spoiled three of the four stage-1 jobs it completed in eight
+  hours: one more wrong q grid, and three events whose hydro differs from a re-run by
+  1e-7..1e-3, which reseeds the sampler, so their particles are a different sample (all
+  with exit code 0, `ok` and `match`). It was noticed only because a fifth job died in
+  the EoS builder ("table energy densities do not increase", hold code 12, output archive
+  missing). To take a node out of queued jobs, append
+  `&& (TARGET.Machine =!= "<node>")` to their Requirements with `condor_qedit` (read the
+  current expression with `condor_q -af:r Requirements`; plain `-af` prints its value,
+  `false`), then confirm with `condor_q -better-analyze <cluster>.<proc>` that slots
+  still match. New submit files get the clause from `-exclude_hosts` (generator) or
+  `--exclude-hosts` (`stage_campaign.py`). To list what a node ran, grep the job logs,
+  `grep -l "SlotName:.*<node>" ~/log/job.<cluster>.*.log`: `condor_history` had already
+  dropped the two-day-old jobs.

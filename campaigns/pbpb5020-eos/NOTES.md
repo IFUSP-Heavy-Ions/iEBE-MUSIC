@@ -507,7 +507,18 @@ closure test against the lattice point, not a fit to data.
       2026-11-27 07:00: 14,447 of 50,000 archives. dp0003 jobs 573 and 715
       ran on the faulty node of the lattice point, two hours later; re-runs
       of both are bit-identical, nothing to replace. dp1 job 479 hit the
-      20 h limit once and was released
+      20 h limit once and was released.
+      2026-11-28 10:30 AP time, 32,713 archives: the faulty node was still
+      faulty. dp33 job 373 died there in the EoS builder; of the four jobs
+      it had completed since 02:39, dp29 job 301, dp32 job 842 and dp33
+      job 772 each differ from a local re-run in one or two events (one
+      wrong HBT q grid; the others a different particle sample) and dp30
+      job 18 is bit-identical. The three are replaced on the AP by the
+      re-runs (/data/mluzum/pbpb5020_eos/prod/repairs_s1, README there),
+      and every queued job now excludes the node
+      (`TARGET.Machine =!= "uct2-c590.mwt2.org"`). Stage later batches with
+      `--exclude-hosts uct2-c590.mwt2.org`. dp1 job 267 also hit the 20 h
+      limit once
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over

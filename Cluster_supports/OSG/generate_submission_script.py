@@ -189,6 +189,20 @@ def normalize_singularity_image_path(image_path):
     return "osdf://{}".format(expanded_path)
 
 
+def exclude_hosts_clause(hosts):
+    """Requirements clause keeping jobs off the named worker nodes.
+
+    hosts: comma-separated Machine names (the part of a slot name after the
+    last '@', e.g. uct2-c590.mwt2.org). A worker with faulty arithmetic
+    returns wrong numbers with exit code 0 (docs/osg_operations.md).
+    """
+    names = [h.strip() for h in hosts.split(",") if h.strip()]
+    for h in names:
+        if not all(c.isalnum() or c in ".-_" for c in h):
+            raise ValueError("not a host name: %r" % h)
+    return "".join(' && (TARGET.Machine =!= "%s")' % h for h in names)
+
+
 def build_transfer_output_tarball_name():
     """Return the single per-job tarball name transferred from each OSG worker.
 
@@ -260,8 +274,9 @@ container_image = {1}
 # The image is AlmaLinux 9, whose glibc refuses to start below x86-64-v2, so keep
 # off the few x86_64-v1 slots. Our own binaries need only the baseline (since
 # 3977465 SMASH too; before it, images need x86_64-v3, see AGENTS.md).
-Requirements = TARGET.HasSingularity && StringListIMember("stash", HasFileTransferPluginMethods) && (TARGET.Microarch =!= "x86_64-v1")
-""".format(jobName, singularity_image_url))
+Requirements = TARGET.HasSingularity && StringListIMember("stash", HasFileTransferPluginMethods) && (TARGET.Microarch =!= "x86_64-v1"){2}
+""".format(jobName, singularity_image_url,
+           exclude_hosts_clause(para_dict_.get("exclude_hosts", ""))))
 
     input_files = [para_dict_['param_file']]
     input_files += detect_eos_files(para_dict_['param_file'])
@@ -683,6 +698,10 @@ if __name__ == "__main__":
                         'processed sequentially into the same working '
                         'directory, so this has to cover the whole batch, not '
                         'one event.')
+    parser.add_argument('-exclude_hosts', '--exclude_hosts', metavar='',
+                        type=str, default='',
+                        help='comma-separated worker nodes (Machine names) '
+                        'that must not run these jobs')
     parser.add_argument('-event_list', '--event_list', metavar='', type=str,
                         default='',
                         help='importance sampling: CSV of selected events '
