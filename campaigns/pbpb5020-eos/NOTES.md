@@ -518,7 +518,13 @@ closure test against the lattice point, not a fit to data.
       and every queued job now excludes the node
       (`TARGET.Machine =!= "uct2-c590.mwt2.org"`). Stage later batches with
       `--exclude-hosts uct2-c590.mwt2.org`. dp1 job 267 also hit the 20 h
-      limit once
+      limit once.
+      2026-11-28 17:45 AP time: dp37 job 310 exited 1 on host rails05 (hold
+      code 3): the worker's scratch refused an rmtree ("Directory not
+      empty") while TRENTo was re-run for the adaptive grid, and the next
+      step found no initial condition. Released. Such a job leaves a short
+      archive on the AP (1.6 MB, no events_drawn) until the re-run
+      overwrites it, so check every archive for 10 events at the pull
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
