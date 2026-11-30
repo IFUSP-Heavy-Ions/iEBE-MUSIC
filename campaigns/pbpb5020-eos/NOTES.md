@@ -550,7 +550,8 @@ closure test against the lattice point, not a fit to data.
       The raw archives of dp0001-dp0050 were deleted from the AP on
       2026-11-30, after every one matched the local bundles by name and
       size and the bundles' md5 were re-read; the lattice point's
-      (prod/dp0051, 4,073 files, 11 GB) are still there.
+      (prod/dp0051, 4,073 files, 11 GB) went the same day after the same
+      check against dp0051_lat_bundle.tar. prod/ on the AP is empty.
       Stage 2 is not staged: the user is looking at stage 1 first and may
       stop the pilot here
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
