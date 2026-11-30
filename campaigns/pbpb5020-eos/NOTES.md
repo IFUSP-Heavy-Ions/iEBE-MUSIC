@@ -498,7 +498,7 @@ closure test against the lattice point, not a fit to data.
       Raw archives: /data/mluzum/pbpb5020_eos/prod/dp0051_lat_bundle.tar
       (md5 0c5c85b1...). Merged (no `--first`):
       /data/mluzum/pbpb5020_eos/merged/dp0051.h5 (10.3 GB, md5 5204b662...)
-- [ ] design points 1-50, stage 1 (list positions 0-9,999): clusters
+- [x] design points 1-50, stage 1 (list positions 0-9,999): clusters
       16223606 (dp 1) to 16223655 (dp 50), in order, 1,000 jobs of 10
       positions each, batch names iEBEMUSIC_pbpb5020eos_s1_dpNNNN, submit
       files in /home/matthew.luzum/pbpb5020_eos/prod_s1_stage (cluster list
@@ -524,7 +524,30 @@ closure test against the lattice point, not a fit to data.
       empty") while TRENTo was re-run for the adaptive grid, and the next
       step found no initial condition. Released. Such a job leaves a short
       archive on the AP (1.6 MB, no events_drawn) until the re-run
-      overwrites it, so check every archive for 10 events at the pull
+      overwrites it, so check every archive for 10 events at the pull.
+      Complete 2026-11-30 08:07 (four days on OSG): 50,000 archives, 500,000
+      events, every one `ok` and `match` after one more repair: dp3 job 933
+      had lost event 157213 to a MUSIC run that ended after 35 s
+      (`hydro_failed`); re-run locally it finishes, and the job is replaced
+      (repairs_s1/README.txt lists all four replaced jobs). Four jobs hit
+      the 20 h limit once (dp1 479 and 267, dp33 972, dp36 277).
+      1,182 boxes enlarged (0.24%; 454 of them at dp19, the stiffest; at
+      most 3 attempts), half-widths 7.8-26.8 fm (mean 13.9), smallest
+      clearance 0.30 fm, MUSIC 150-615 s per event by point (mean 249).
+      Pulled as one bundle per point, /data/mluzum/pbpb5020_eos/prod/s1
+      (124 GB, md5 beside each); merged with `--first 10000` to
+      /data/mluzum/pbpb5020_eos/merged/dpNNNN.h5 (2.5 GB each, 126 GB), check
+      summary and md5 per point in merged/s1_checks/ with the scripts that
+      made them. merged/dp0051_s1.h5 is the lattice point cut to the same
+      10,000 list lines (rows bit-identical to dp0051.h5's).
+      Cross-point check (s1_checks/cross_point_check.json): b is identical
+      and TRENTo's multiplicity equal to 1.2e-7 at all 50 points for every
+      event; energy normalisation, <r^2> and eccentricities at the first
+      hydro time agree to 1.2e-7 (float32) among points that used the same
+      grid, 415,198 of 500,000 entries, no outlier. That check would have
+      caught one of the three hydro-level faults of the bad node; nothing
+      checks the particle stage.
+      The raw archives are still on the AP (prod/dpNNNN, 50,000 files)
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
