@@ -554,6 +554,24 @@ closure test against the lattice point, not a fit to data.
       check against dp0051_lat_bundle.tar. prod/ on the AP is empty.
       Stage 2 is not staged: the user is looking at stage 1 first and may
       stop the pilot here
+- **Stage 1 has a bulk-viscous artifact at the stiff points** (2026-12-01,
+  found by the curation session, traced here; evidence in
+  /data/mluzum/pbpb5020_eos/checks/bulk_relaxation_20261201/README.md).
+  MUSIC's tau_Pi = zeta/(14.55 (1/3 - c_s^2)^2 (e+P)) clamps (1/3 - c_s^2)
+  to a tiny positive number for c_s^2 >= 1/3, which puts tau_Pi at its 10 fm
+  cap: the bulk pressure never relaxes, and it starts at the free-streaming
+  value e/3 - P (negative where P > e/3). 24 of the 50 points have
+  c_s^2 > 1/3 somewhere (1, 5, 8, 10, 11, 14-19, 22, 23, 25, 27, 29, 33-35,
+  37, 38, 42, 43, 49); the lattice point and the other 26 never do. Worst:
+  dp43 (entropy through the surface 1.93 x initial, against 1.22 at the
+  lattice; lifetime 24 fm/c; <pT> 0.59 GeV), dp19 (also time-step dependent:
+  N_ch differs by 37% between the production steps and a fixed 0.005 fm),
+  dp8, dp1. Not a solver fault (ideal run conserves entropy to 0.1%).
+  Patched MUSIC on the same event: |1/3 - c_s^2| in place of the clamp, or
+  a 1 fm cap, both remove it; the first leaves every point with
+  c_s^2 < 1/3 unchanged by construction. No fix is in the image or the
+  repositories: which fix (or a prior restricted to c_s^2 < 1/3) is the
+  user's decision, and the affected stage-1 points would need a rerun
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
