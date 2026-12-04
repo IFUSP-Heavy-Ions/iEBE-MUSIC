@@ -569,9 +569,21 @@ closure test against the lattice point, not a fit to data.
   dp8, dp1. Not a solver fault (ideal run conserves entropy to 0.1%).
   Patched MUSIC on the same event: |1/3 - c_s^2| in place of the clamp, or
   a 1 fm cap, both remove it; the first leaves every point with
-  c_s^2 < 1/3 unchanged by construction. No fix is in the image or the
-  repositories: which fix (or a prior restricted to c_s^2 < 1/3) is the
-  user's decision, and the affected stage-1 points would need a rerun
+  c_s^2 < 1/3 unchanged by construction.
+  **Decision (user, 2026-12-04): the |1/3 - c_s^2| patch, cap unchanged.**
+  It is in IFUSP-Heavy-Ions/MUSIC QGP-USP as 2dddc18. It is not pinned here
+  and not in any image: the stage-1 files of the 24 points still carry the
+  artifact, and they are not being rerun unless this campaign continues
+  into stage 2. The next image must pin MUSIC at 2dddc18 or later. Further
+  tests before the commit (README above, second table): a peripheral event
+  (55%) loses the excess as the central one did (dp43 1.26 -> 1.10, dp19
+  1.50 -> 1.21, lattice 1.27); output is byte-identical with and without
+  the patch at dp2 and at the lattice point; points close to 1/3 (2, 9, 14,
+  29, 33, 46) show no excess either way. What the patch does not cure: with
+  a short tau_Pi the bulk pressure follows -zeta theta, which is large for a
+  stiff fluid near T_sw (dp23 Pi/(e+P) -0.12 on the surface, dp19
+  peripheral -0.15, lattice -0.05 to -0.10), so the bulk delta f is large
+  there; and the kinetic coefficients are an extrapolation above 1/3
 - pilot: dp 39 (softest, <c_s^2> 0.093 over 0.15-0.3 GeV), dp 19 (stiffest,
   0.459) and the lattice (0.234), about 40 events each across centrality
 - [ ] OSG pilot (2026-11-25): image ca8b92d_0783f574, 40 events stratified over
