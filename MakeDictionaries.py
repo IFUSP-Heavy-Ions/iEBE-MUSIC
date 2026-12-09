@@ -17,6 +17,10 @@ Design-matrix columns (csv.DictReader; every one is required unless noted):
     WS_radius, WS_diffusiveness, beta_2, gamma, beta_3
         Woods-Saxon radius [fm], diffusiveness [fm], quadrupole deformation,
         triaxiality [deg], octupole deformation (magnitude).
+    beta_4             optional; hexadecapole deformation (the Y_40 term of the
+                       Isobar-Sampler, signed: unlike beta_3 its sign is not a
+                       rotation).  Without the column the dictionaries carry
+                       no beta_4 key and the sampler uses 0.
     sigma_k            standard deviation of the gamma-distributed nucleon
                        weight gamma_i (arXiv:2011.01430's fluctuation axis).
                        Converted here to TRENTo's `fluctuation` k = 1/sigma_k^2.
@@ -494,7 +498,8 @@ def bmax_from_design(row: dict[str, str],
 
     This follows the exact design expression:
 
-        b_max = 1.789 * sqrt{ R^2 * [1 + (7/(4*pi)) * (beta_2^2 + beta_3^2)]
+        b_max = 1.789 * sqrt{ R^2 * [1 + (7/(4*pi)) * (beta_2^2 + beta_3^2
+                                                       + beta_4^2)]
         + (7*pi^2/3) * a^2 } + w + 0.5
         + sqrt(sigma_NN/pi) - sqrt(4.23 fm^2/pi)
 
@@ -526,7 +531,10 @@ def bmax_from_design(row: dict[str, str],
     beta_2 = float(row["beta_2"]) + 2.0*f_sigma(row, "sigma_plane")
     beta_3 = float(row["beta_3"]) + 2.0*f_sigma(row, "sigma_beta_3")
 
-    deformation_term = (7.0/(4.0*math.pi))*(beta_2**2 + beta_3**2)
+    # beta_4 (optional column) has no event-by-event width
+    beta_4 = f_sigma(row, "beta_4")
+
+    deformation_term = (7.0/(4.0*math.pi))*(beta_2**2 + beta_3**2 + beta_4**2)
     bmax = 1.789*math.sqrt(R**2*(1.0 + deformation_term) + (7.0*math.pi**2/3.0)*
                            (a**2)) + w + 0.5
     bmax += math.sqrt(sigma_nn/math.pi) - math.sqrt(SIGMA_NN_REF/math.pi)
@@ -551,6 +559,11 @@ def set_target_and_projectile_shapes(config: dict, row: dict[str, str]) -> None:
         # 60 rad and silently scrambles the triaxiality axis.
         section["gamma"]["value"] = math.radians(float(row["gamma"]))
         section["beta_3"]["value"] = float(row["beta_3"])
+        if str(row.get("beta_4", "")).strip():
+            section["beta_4"] = {
+                "description": "Hexadecapole deformation (Y_40), signed",
+                "value": float(row["beta_4"])
+            }
 
 
 def update_template_values(config: dict, row: dict[str, str]) -> None:
@@ -811,6 +824,9 @@ def format_isobar_dict(section_name: str, row: dict[str, str],
         f'            "beta_2": {{"description": "Quadrupolar deformation", "value": {float(row["beta_2"])}}},',
         f'            "gamma": {{"description": "Quadrupolar deformation angle (rad); design matrix supplies degrees", "value": {math.radians(float(row["gamma"]))}}},',
         f'            "beta_3": {{"description": "Octupolar deformation", "value": {float(row["beta_3"])}}},',
+        *([
+            f'            "beta_4": {{"description": "Hexadecapole deformation (Y_40), signed", "value": {f_sigma(row, "beta_4")}}},'
+        ] if str(row.get("beta_4", "")).strip() else []),
         # Event-by-event deformation widths. Optional CSV columns; absent (or 0)
         # keeps the design point at a fixed shape, i.e. the previous behaviour.
         f'            "sigma_beta_2": {{"description": "Event-by-event width of beta_2; 0 fixes the shape", "value": {f_sigma(row, "sigma_beta_2")}}},',
