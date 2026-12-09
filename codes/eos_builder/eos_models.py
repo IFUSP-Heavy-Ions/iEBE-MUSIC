@@ -44,6 +44,10 @@ Spec keys:
                     reaches energy densities far above any hydro cell, so
                     MUSIC never extrapolates (its extrapolation stops a run
                     when the table's last slope points away from 1/3)
+    cs2_max         optional ceiling c (default 1): c_s^2 = c/(1 + exp(phi)),
+                    so that 0 < c_s^2 < c for every z; phi = ln(c/c_s^2 - 1)
+                    everywhere above (mean, high_T).  c = 1/3 keeps every
+                    sample below the conformal value
     n_modes         K, or "all"
     coordinates     "columns" (default): design columns <prefix>1..<prefix>K
                     hold z; "seed": one integer column <prefix>seed, and
@@ -94,8 +98,9 @@ def freeze(spec, base_dir="."):
         raise ValueError("model must be one of %s" % (MODELS,))
     T = _grid(spec)
     cs2_mean, mean_table = _mean_cs2(spec, T, base_dir)
-    if np.any(cs2_mean <= 0) or np.any(cs2_mean >= 1):
-        raise ValueError("mean c_s^2 outside (0, 1)")
+    cmax = _cs2_max(spec)
+    if np.any(cs2_mean <= 0) or np.any(cs2_mean >= cmax):
+        raise ValueError("mean c_s^2 outside (0, %g)" % cmax)
     kern = spec["kernel"]
     if kern.get("type", "squared_exponential") != "squared_exponential":
         raise ValueError("kernel: only squared_exponential is implemented")
@@ -109,7 +114,7 @@ def freeze(spec, base_dir="."):
         raise ValueError("kernel coordinate: 'T' or 'lnT'")
     C = sig**2*np.exp(-(x[:, None] - x[None, :])**2/(2*ell**2))
     if "high_T" in spec:
-        _check_high_T(spec["high_T"], T[-1])
+        _check_high_T(spec["high_T"], T[-1], cmax)
     lam, psi = np.linalg.eigh(C)
     order = np.argsort(lam)[::-1]
     lam, psi = np.clip(lam[order], 0.0, None), psi[:, order]
@@ -131,7 +136,7 @@ def freeze(spec, base_dir="."):
         "spec": spec,
         "mean_table": mean_table,
         "T_GeV": T.tolist(),
-        "phi_mean": np.log(1.0/cs2_mean - 1.0).tolist(),
+        "phi_mean": np.log(cmax/cs2_mean - 1.0).tolist(),
         "basis": (psi*np.sqrt(lam)[None, :]).T.tolist(),  # K rows
         "variance_fraction": (lam/total).tolist(),
         "columns": ([prefix + "seed"] if coords == "seed"
@@ -163,32 +168,40 @@ def cs2_of(frozen, z):
     for k in range(B.shape[0]):  # fixed summation order
         phi += z[k]*B[k]
     T = np.asarray(frozen["T_GeV"])
+    cmax = _cs2_max(frozen["spec"])
     high = frozen["spec"].get("high_T")
     if high:
-        T, phi = extend_high_T(T, phi, high)
-    return T, 1.0/(1.0 + np.exp(phi))
+        T, phi = extend_high_T(T, phi, high, cmax)
+    return T, cmax/(1.0 + np.exp(phi))
 
 
 HIGH_T_STEP = 0.002  # GeV, spacing of the c_s^2 points above the GP
 
 
-def _check_high_T(high, t_a):
+def _cs2_max(spec):
+    cmax = float(spec.get("cs2_max", 1.0))
+    if not 0 < cmax <= 1:
+        raise ValueError("cs2_max must be in (0, 1]")
+    return cmax
+
+
+def _check_high_T(high, t_a, cmax=1.0):
     c = float(high["relax_to"])
-    if not 0 < c < 1:
-        raise ValueError("high_T relax_to: c_s^2 in (0, 1)")
+    if not 0 < c < cmax:
+        raise ValueError("high_T relax_to: c_s^2 in (0, %g)" % cmax)
     if float(high["scale_GeV"]) <= 0:
         raise ValueError("high_T scale_GeV must be positive")
     if float(high["top_GeV"]) <= t_a:
         raise ValueError("high_T top_GeV must be above the GP grid's T_max")
 
 
-def extend_high_T(T, phi, high):
+def extend_high_T(T, phi, high, cmax=1.0):
     """(T, phi) continued above T[-1] by a relaxation of phi to
     phi(relax_to) over scale_GeV, with value and slope continuous at T[-1],
     up to top_GeV (see high_T in the module doc)."""
-    _check_high_T(high, T[-1])
+    _check_high_T(high, T[-1], cmax)
     c, w, top = (float(high[k]) for k in ("relax_to", "scale_GeV", "top_GeV"))
-    phi_c = np.log(1.0/c - 1.0)
+    phi_c = np.log(cmax/c - 1.0)
     t_a = T[-1]
     a = phi[-1] - phi_c
     slope = (phi[-1] - phi[-2])/(T[-1] - T[-2])
