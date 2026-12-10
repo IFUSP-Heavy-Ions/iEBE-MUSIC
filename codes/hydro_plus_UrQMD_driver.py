@@ -1402,13 +1402,15 @@ def compute_surface_extent(hydro_folder):
     return out
 
 
-# Largest flow u^tau a freeze-out cell may have. In Pb-Pb the surface stays
-# below 2; a hydro run that went wrong in a dilute cell (seen with MUSIC's
-# vacuum skip before gpu-port 96acbed: Pi/(e+P) > 1 in a frozen cell, then
-# u^tau of order 1e4 and a spurious region that freezes out far outside the
-# fireball) ends with "Finished." and no warning, but with hundreds of cells
-# above 5. IEBE_SURFACE_MAX_U_TAU changes the limit; 0 switches the check off.
-SURFACE_MAX_U_TAU = 20.0
+# Largest flow u^tau a freeze-out cell may have. A hydro run that went wrong
+# in a dilute cell (seen with MUSIC's vacuum skip before gpu-port 96acbed:
+# Pi/(e+P) > 1 in a frozen cell, then a spurious region that freezes out far
+# outside the fireball) ends with "Finished." and no warning, but with u^tau
+# of 7e3-8e3 and ~1 % of the cells above 5. Sound Pb-Pb surfaces stay below 2
+# at w ~ 1 fm and reach 5-30 in a few cells (< 0.1 %) of the early corona at
+# w = 0.4 fm, tau_0 = 0.2 fm/c with either MUSIC, so the limit sits between.
+# IEBE_SURFACE_MAX_U_TAU changes it; 0 switches the check off.
+SURFACE_MAX_U_TAU = 500.0
 
 
 def surface_runaway(row):
