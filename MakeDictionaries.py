@@ -76,6 +76,14 @@ eos_dict = {'cs2_model': that file, 'cs2_model_sha256': ..., 'coordinates':
 eos_zK, or eos_seed); they must all be present.  The table itself is built
 when the job is generated (generate_jobs.py), or beforehand with
 codes/eos_builder/eos_for_run.py prebuild, which the submit files then ship.
+Grid spacing that follows the nucleon width (--grid-step-per-width C,MIN,MAX):
+every design point gets dx = C * nucleon-width, limited to [MIN, MAX] fm and
+rounded to 0.001 fm, for TRENTo, the free streaming and MUSIC alike; the
+template's half-width is rounded up to a whole number of cells.  The
+discretisation error of v_n follows dx / w (checked for Pb-Pb at
+dx / w = 0.13-1.0: below 1 % up to about 0.36), so a fixed ratio keeps it
+uniform over the design and saves hydro time at large w.  Without the
+option the template's spacing is used at every design point.
     particle_list      optional; iSS's hadron list: 0 (the afterburner's
                        list) or 21 (PDG2021+); sets iss_dict['particle_list'],
                        so the EoS's hadron gas follows it
@@ -425,6 +433,14 @@ def parse_args() -> argparse.Namespace:
         help="Speed-of-sound model of the per-design-point EoS (a spec or a "
         "frozen model, codes/eos_builder/eos_models.py); its design columns "
         "become each point's eos_dict['coordinates'].",
+    )
+    parser.add_argument(
+        "--grid-step-per-width",
+        default=None,
+        metavar="C,MIN,MAX",
+        help="Grid spacing dx = C * nucleon-width, limited to [MIN, MAX] fm, "
+        "at every design point (e.g. 0.35,0.15,0.40). Default: the "
+        "template's spacing.",
     )
     parser.add_argument(
         "--eos-gp-dir",
@@ -1000,6 +1016,49 @@ def set_eos_gp(config: dict, row: dict[str, str],
 PARTICLE_LISTS = {"0": 0, "21": 21, "pdg2021plus": 21}
 
 
+def parse_grid_step_rule(text: str | None):
+    """(C, MIN, MAX) of --grid-step-per-width, or None."""
+    if text is None:
+        return None
+    try:
+        c, lo, hi = (float(x) for x in text.split(","))
+    except ValueError:
+        raise ValueError(
+            "--grid-step-per-width takes C,MIN,MAX, e.g. 0.35,0.15,0.40")
+    if not (c > 0.0 and 0.0 < lo <= hi):
+        raise ValueError(
+            f"--grid-step-per-width: need C > 0 and 0 < MIN <= MAX, got {text}")
+    return c, lo, hi
+
+
+def set_grid_step(config: dict, rule) -> None:
+    """Grid spacing proportional to the nucleon width.
+
+    dx = C * w, limited to [MIN, MAX] and rounded to 0.001 fm, written to
+    TRENTo, the free streaming and MUSIC. The half-width becomes the smallest
+    whole number of cells that covers the template's, because the three
+    codes must agree on the cell count (the driver stops otherwise). The
+    adaptive box, when on, keeps this dx and resizes the box per event.
+    """
+    if rule is None:
+        return
+    c, lo, hi = rule
+    trento = config["trento_dict"]
+    free_stream = config["free_streaming_dict"]
+    music = config["music_dict"]
+    dx = round(min(hi, max(lo, c*float(trento["nucleon-width"]))), 3)
+    half_cells = int(math.ceil(float(trento["grid-max"])/dx - 1e-9))
+    grid_max = round(half_cells*dx, 6)
+    trento["grid-step"] = dx
+    trento["grid-max"] = grid_max
+    free_stream["grid_step"] = dx
+    free_stream["grid_max"] = grid_max
+    music["X_grid_size_in_fm"] = round(2*grid_max, 6)
+    music["Y_grid_size_in_fm"] = round(2*grid_max, 6)
+    music["Grid_size_in_x"] = 2*half_cells
+    music["Grid_size_in_y"] = 2*half_cells
+
+
 def set_particle_list(config: dict, row: dict[str, str]) -> None:
     """iSS's hadron list from the optional design column particle_list."""
     value = str(row.get("particle_list", "")).strip()
@@ -1084,6 +1143,7 @@ def main() -> None:
             f"Design-point range ends at {end_design_point}, but the design has only {len(rows)} rows."
         )
 
+    grid_step_rule = parse_grid_step_rule(args.grid_step_per_width)
     eos_model = (freeze_eos_model(args.eos_model, output_dir)
                  if args.eos_model else None)
     if eos_model:
@@ -1131,6 +1191,7 @@ def main() -> None:
         config["control_dict"]["walltime"] = "20:00:00"
 
         update_template_values(config, row)
+        set_grid_step(config, grid_step_rule)
         set_deltaf_models(config, row, args.deltaf_models)
         set_eos_gp(config, row, args.eos_gp_dir)
         set_particle_list(config, row)
