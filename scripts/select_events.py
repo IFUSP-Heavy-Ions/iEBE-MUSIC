@@ -214,6 +214,10 @@ def write_shared(args, refs, config):
     an event has over the reference parameter sets."""
     if config.get("mode", "none") == "none":
         sys.exit("a shared list needs a selection (mode is none)")
+    if args.estimator != "mult":
+        # a design point's centrality comes from its own value of the
+        # estimator, and events_drawn records only mult
+        sys.exit("a shared list needs --estimator mult")
     ids, master_seed = refs[0]["ids"], refs[0]["master_seed"]
     for r in refs:
         r["table"] = es.calibrate(r["est"], coverage=r["coverage"])

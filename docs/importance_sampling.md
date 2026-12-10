@@ -283,8 +283,15 @@ What differs in the output of a design point:
   inside `b_max` above a multiplicity `M`, and times `coverage` it is a
   fraction of the inelastic cross section.
 * The summary (`selection` attribute) has `shared: true`, the references and
-  checks with their efficiencies, and no `b_max`, `coverage` or
-  `covered_centrality` of its own.
+  checks with their efficiencies, and no `b_max`, `coverage`,
+  `covered_centrality` or `n_collided` of its own: read the root attributes.
+  The merger refuses a shared list without `--coverage`.
+* `/drawn` has rows with status `no_collision` (listed events that did not
+  collide at this design point; their weights are what `n_no_collision`
+  sums) and the column `centrality_ref`. The estimator is always `mult`, so
+  `/drawn/mult` is the design point's own estimator value for every listed
+  draw that came back; it is NaN for status `failed`, for which
+  `centrality_ref` is the only centrality there is.
 
 ## Using the weights
 

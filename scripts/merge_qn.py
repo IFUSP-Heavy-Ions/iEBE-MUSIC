@@ -27,8 +27,11 @@ n_no_collision is then estimated by the summed weights of the listed events
 that did not collide here (divided by selection_fraction), and n_collided =
 n_drawn - n_no_collision; the attribute n_collided_source says so.  Centrality
 also needs the fraction of this design point's inelastic cross section inside
-its b_max: give it with --coverage (frac_below_bmax of scripts/cross_section);
-it is stored as the attribute coverage.
+its b_max: --coverage (frac_below_bmax of scripts/cross_section) is required
+with such a list and is stored as the attribute coverage.  /drawn then also
+has centrality_ref, the list's column.  /drawn/mult is the design point's own
+value of the selection estimator for every listed draw whose job returned its
+events_drawn row; it is NaN for a draw that never came back (status failed).
 
 A per-event file that cannot be read is skipped and named; its event then
 appears in /drawn as failed.
@@ -140,6 +143,10 @@ def merge(src_dir, out_path, selection=None, first_n=None, coverage=None):
         with open(selection + ".csv", newline="") as fh:
             accepted = {int(r["event_id"]): r for r in csv.DictReader(fh)}
         n_listed = len(accepted)
+        if summary.get("shared") and coverage is None:
+            print("%s is a list shared by a campaign: --coverage (this design "
+                  "point's frac_below_bmax) is required" % selection)
+            return 1
         if first_n is not None:
             if summary.get("order") != "rank":
                 print("--first needs a list made with select_events.py "
@@ -315,6 +322,8 @@ def merge(src_dir, out_path, selection=None, first_n=None, coverage=None):
         for key in ("b", "b_over_bmax", "mult", "p_acc", "centrality",
                     "estimator", "u"):
             d.create_dataset(key, data=col(key))
+        if summary is not None and summary.get("shared"):
+            d.create_dataset("centrality_ref", data=col("centrality_ref"))
         d.create_dataset("weight", data=col("weight", 1.0))
         d.create_dataset("selection_check", data=np.array(
             [str(drawn.get(ev, {}).get("selection_check", "")) for ev in all_ids],
@@ -355,8 +364,7 @@ def merge(src_dir, out_path, selection=None, first_n=None, coverage=None):
                 out.attrs["n_collided_source"] = (
                     "shared list: n_drawn minus the summed weights of the "
                     "listed events without a collision at this design point")
-                out.attrs["covered_centrality"] = [
-                    0.0, 100.0 * (coverage if coverage is not None else 1.0)]
+                out.attrs["covered_centrality"] = [0.0, 100.0 * coverage]
         if coverage is not None:
             out.attrs["coverage"] = float(coverage)
         out.attrs["n_events"] = n

@@ -206,7 +206,8 @@ denominator remains `n_collided`, not the number of rows and not sum(weight).
 With a list shared by a campaign (`select_events.py --shared`,
 `docs/importance_sampling.md`) the summary has `shared: true`; `n_collided`
 and `n_no_collision` are estimated at the design point (`n_collided_source`),
-the root attribute `coverage` is the design point's, and
+the root attribute `coverage` is the design point's, `/drawn` has rows with
+status `no_collision` and the column `centrality_ref`, and
 `/events/centrality` and `/events/estimator` are NaN because the list was not
 made for this design point.
 
