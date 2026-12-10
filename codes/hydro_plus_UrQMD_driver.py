@@ -1395,7 +1395,37 @@ def compute_surface_extent(hydro_folder):
     if wsum > 0:
         out['r_rms'] = float(np.sqrt((w*r**2).sum()/wsum))
     out['r_p999'] = float(np.percentile(r, 99.9))
+    if surf.shape[1] > 8:
+        # column 8 is u^tau of the cell (columns 8-11: u^tau, u^x, u^y, u^eta)
+        out['max_u_tau'] = float(surf[:, 8].max())
+        out['n_u_tau_above_5'] = int((surf[:, 8] > 5.0).sum())
     return out
+
+
+# Largest flow u^tau a freeze-out cell may have. In Pb-Pb the surface stays
+# below 2; a hydro run that went wrong in a dilute cell (seen with MUSIC's
+# vacuum skip before gpu-port 96acbed: Pi/(e+P) > 1 in a frozen cell, then
+# u^tau of order 1e4 and a spurious region that freezes out far outside the
+# fireball) ends with "Finished." and no warning, but with hundreds of cells
+# above 5. IEBE_SURFACE_MAX_U_TAU changes the limit; 0 switches the check off.
+SURFACE_MAX_U_TAU = 20.0
+
+
+def surface_runaway(row):
+    """The reason this event's freeze-out surface cannot be trusted, or
+    None. `row` is what write_grid_extent_diagnostic measured."""
+    try:
+        limit = float(os.environ.get("IEBE_SURFACE_MAX_U_TAU",
+                                     SURFACE_MAX_U_TAU))
+    except ValueError:
+        limit = SURFACE_MAX_U_TAU
+    if limit <= 0 or not row or row.get('max_u_tau') is None:
+        return None
+    if row['max_u_tau'] > limit:
+        return ("u^tau reaches {:.3g} on the freeze-out surface (limit {:g}; "
+                "{} cells above 5)".format(row['max_u_tau'], limit,
+                                           row.get('n_u_tau_above_5')))
+    return None
 
 
 def parse_iss_sampling(run_log):
@@ -1636,6 +1666,7 @@ def write_grid_extent_diagnostic(final_results_folder,
             writer.writerow(row)
     except OSError:
         pass
+    return row
 
 
 def prepare_surface_files_for_urqmd(final_results_folder, hydro_folder_name,
@@ -2385,8 +2416,9 @@ def main(para_dict_):
         # How much transverse space did this event actually use? Feeds the
         # adaptive-grid margin study. Runs before any cleanup, and the surface
         # is present regardless of save_hydro_surfaces.
+        extent_row = None
         try:
-            write_grid_extent_diagnostic(
+            extent_row = write_grid_extent_diagnostic(
                 final_results_folder,
                 event_id,
                 hydro_folder_name,
@@ -2403,6 +2435,18 @@ def main(para_dict_):
             print('grid extent diagnostic failed:\n{}'.format(
                 traceback.format_exc()),
                   flush=True)
+
+        # a surface with unphysical flow is a failed hydro run, even though
+        # MUSIC finished: never particlize it
+        runaway = surface_runaway(extent_row)
+        if runaway:
+            print("\U000026D4  event {}: {}; hydro treated as failed, "
+                  "skipped.".format(event_id, runaway),
+                  flush=True)
+            if str(event_id).isdigit():
+                mark_drawn_event(final_results_folder, event_id, "hydro_failed")
+            exitErrorTrigger = True
+            continue
 
         if (initial_type == "3DMCGlauber_dynamical"
                 and (initial_condition == "self"
