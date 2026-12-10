@@ -55,11 +55,14 @@ clone_repo_at_commit \
 # download TRENTo (used by TRENTo initial conditions)
 # QGP-USP = Duke-QCD/trento 10960b2 + the nucleon-configuration interface
 # (4837013, previously fetched from jppicchetti/trento_sync); the pin adds
-# --first-event-id, a batch mode that reproduces single-event runs exactly.
+# --first-event-id, a batch mode that reproduces single-event runs exactly,
+# and --fluctuation-quantile (trento_dict['fluctuation-quantile']), nucleon
+# weights that stay common between runs with different fluctuation parameters.
+# Without that option events are identical to 54aa461's.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/trento.git \
   trento_code \
-  54aa4617f81c25aed0ed99e92de361de3dd25f26 \
+  23f7e4ac4d9f448e91b0e758d2c0e045475a06bd \
   QGP-USP
 
 # download 3DMCGlauber
