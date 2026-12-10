@@ -708,8 +708,9 @@ def apply_adaptive_grid(res_path, file_name, para_dict, grid_step):
                                float(coeffs.get("floor_quantile", 0.999))),
             coeffs, eos_key)
         n_cells, dx_used = 2*int(math.ceil(L/grid_step - 1e-9)), grid_step
-        para_dict['grid_rule'] = "eos:{}".format(
-            eos_key) if known else "default"
+        # a campaign that ships one rule per design point names it
+        para_dict['grid_rule'] = "eos:{}".format(eos_key) if known else str(
+            coeffs.get("default_label", "default"))
     else:
         for _k in ("adaptive_fixed_cells", "fixed_cells"):
             try:

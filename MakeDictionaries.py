@@ -76,6 +76,10 @@ eos_dict = {'cs2_model': that file, 'cs2_model_sha256': ..., 'coordinates':
 eos_zK, or eos_seed); they must all be present.  The table itself is built
 when the job is generated (generate_jobs.py), or beforehand with
 codes/eos_builder/eos_for_run.py prebuild, which the submit files then ship.
+    particle_list      optional; iSS's hadron list: 0 (the afterburner's
+                       list) or 21 (PDG2021+); sets iss_dict['particle_list'],
+                       so the EoS's hadron gas follows it
+
 Grid spacing that follows the nucleon width (--grid-step-per-width C,MIN,MAX):
 every design point gets dx = C * nucleon-width, limited to [MIN, MAX] fm and
 rounded to 0.001 fm, for TRENTo, the free streaming and MUSIC alike; the
@@ -84,9 +88,17 @@ discretisation error of v_n follows dx / w (checked for Pb-Pb at
 dx / w = 0.13-1.0: below 1 % up to about 0.36), so a fixed ratio keeps it
 uniform over the design and saves hydro time at large w.  Without the
 option the template's spacing is used at every design point.
-    particle_list      optional; iSS's hadron list: 0 (the afterburner's
-                       list) or 21 (PDG2021+); sets iss_dict['particle_list'],
-                       so the EoS's hadron gas follows it
+
+Hydro box per event, fitted per design point (--box-rules FILE): FILE is the
+output of scripts/fit_box_rules.py, a "lnmult" rule of the driver
+(half-width = max(R999 + floor_offset, a + b ln(mult) + n_sigma sigma) + pad)
+with one (a, b, sigma) per design point in "by_point" and a wide "default".
+Each dictionary gets control_dict['adaptive_grid'] = True and its own
+control_dict['adaptive_grid_coeffs'] (its entry as the rule's "default",
+labelled point:<k> in the event's grid_extent file; points without an entry
+keep the file's default).  The file names the design it was fitted for
+("design_md5"); another design is refused.  Without the option the
+template's box settings are used.
 
 Viscous corrections at particlization (--deltaf-models): every hydro surface
 is particlized once per model, with the same seeds, into the group
@@ -104,6 +116,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
 import math
 import pprint
 import re
@@ -441,6 +455,13 @@ def parse_args() -> argparse.Namespace:
         help="Grid spacing dx = C * nucleon-width, limited to [MIN, MAX] fm, "
         "at every design point (e.g. 0.35,0.15,0.40). Default: the "
         "template's spacing.",
+    )
+    parser.add_argument(
+        "--box-rules",
+        type=Path,
+        default=None,
+        help="Per-design-point coefficients of the per-event hydro box "
+        "(scripts/fit_box_rules.py); switches the adaptive box on.",
     )
     parser.add_argument(
         "--eos-gp-dir",
@@ -1059,6 +1080,53 @@ def set_grid_step(config: dict, rule) -> None:
     music["Grid_size_in_y"] = 2*half_cells
 
 
+BOX_RULE_BOOKKEEPING = ("by_point", "by_eos", "design_md5", "fit")
+
+
+def load_box_rules(rules_path: Path | None, design_path: Path):
+    """The box rules of --box-rules, checked against the design."""
+    if rules_path is None:
+        return None
+    with rules_path.open("r", encoding="utf-8") as f:
+        rules = json.load(f)
+    if rules.get("rule") != "lnmult" or "default" not in rules:
+        raise ValueError(
+            f"{rules_path}: need a \"lnmult\" rule with a \"default\" entry")
+    want = rules.get("design_md5")
+    have = hashlib.md5(design_path.read_bytes()).hexdigest()
+    if want is not None and want != have:
+        raise ValueError(
+            f"{rules_path} was fitted for another design (md5 {want}, "
+            f"this one {have}); its design-point numbers do not apply")
+    for key, entry in (rules.get("by_point") or {}).items():
+        if not key.isdigit() or len(entry) != 3:
+            raise ValueError(f"{rules_path}: bad by_point entry {key!r}")
+    return rules
+
+
+def set_box_rule(config: dict, rules, index_one_based: int) -> None:
+    """This design point's hydro-box rule, as the campaign's own
+    adaptive_grid_coeffs (generate_jobs.py ships it to the event folder).
+
+    The driver looks coefficients up by EoS table and falls back on
+    "default"; here the point's own entry is written as that default, so
+    nothing but this point's numbers travels with its jobs.
+    """
+    if rules is None:
+        return
+    coeffs = {
+        k: v for k, v in rules.items() if k not in BOX_RULE_BOOKKEEPING
+    }
+    entry = (rules.get("by_point") or {}).get(str(index_one_based))
+    if entry is not None:
+        coeffs["default"] = [float(v) for v in entry]
+        coeffs["default_label"] = f"point:{index_one_based}"
+    else:
+        coeffs["default_label"] = "default"
+    config["control_dict"]["adaptive_grid_coeffs"] = coeffs
+    config["control_dict"]["adaptive_grid"] = True
+
+
 def set_particle_list(config: dict, row: dict[str, str]) -> None:
     """iSS's hadron list from the optional design column particle_list."""
     value = str(row.get("particle_list", "")).strip()
@@ -1144,6 +1212,7 @@ def main() -> None:
         )
 
     grid_step_rule = parse_grid_step_rule(args.grid_step_per_width)
+    box_rules = load_box_rules(args.box_rules, design_path)
     eos_model = (freeze_eos_model(args.eos_model, output_dir)
                  if args.eos_model else None)
     if eos_model:
@@ -1192,6 +1261,7 @@ def main() -> None:
 
         update_template_values(config, row)
         set_grid_step(config, grid_step_rule)
+        set_box_rule(config, box_rules, one_based_index)
         set_deltaf_models(config, row, args.deltaf_models)
         set_eos_gp(config, row, args.eos_gp_dir)
         set_particle_list(config, row)
