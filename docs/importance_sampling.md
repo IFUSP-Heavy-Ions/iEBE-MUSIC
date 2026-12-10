@@ -227,6 +227,65 @@ noise).
   the fraction of the cross section above a multiplicity `M` is
   `sum(w_i [M_i > M]) / (selection_fraction n_collided)`.
 
+## One list for a campaign
+
+When the initial state varies between design points, the minimum-bias draws
+of phase 1 would have to be repeated at every point (about 130 CPU-hours each
+at the pilot's 15M draws). They need not be. The weights `1/p_acc` are
+unbiased at any design point provided `p_acc` depends on the event id alone,
+so one list can serve the whole campaign:
+
+```bash
+python3 scripts/select_events.py --shared --order rank \
+    --draws 'ref1/draws_*.npz' --draws 'ref2/draws_*.npz' ... \
+    --xsec-table summary.csv --dp 1 --dp 2 ... \
+    --selection event_selection.json --out selection_shared \
+    --check-draws 'other/draws_*.npz' --check-dp 37
+```
+
+* Each `--draws` is the same event ids drawn at one *reference* parameter
+  set. An event's centrality is computed at each reference, and it is accepted
+  with the selection's probability at the smallest of them: it is kept if any
+  reference wants it.
+* Every design point runs that one list (`stage_campaign.py --selection`),
+  with the same weights. All design points then simulate exactly the same
+  events, which is the strongest form of common random numbers.
+* The price is efficiency at a design point where the order of events in
+  multiplicity differs from every reference's: an event more central there
+  than at the references carries a larger weight than its neighbours.
+  `--check-draws` measures it on a parameter set that is not a reference.
+  Measured for Pb-Pb with the pbpb5020-eos curve over wide changes of
+  `sigma_k`, `p`, `w` and the nuclear shape (500,000 common events, 2026-12):
+  effective size per class relative to a selection made for the point itself
+  0.83-0.99 below 0.1 % and above 0.92 beyond with one central reference;
+  at least 0.90 everywhere with four references, at 9 % more events.
+* It requires events that are common between parameter sets in more than
+  their ids. TRENTo's default gamma weights are not: its rejection sampler
+  gives a nucleon unrelated weights at two values of the fluctuation
+  parameter, and the same test gives 0.06-0.2 in the ultra-central classes.
+  Set `trento_dict['fluctuation-quantile'] = True` (TRENTo fork 23f7e4a or
+  later) for any campaign in which `sigma_k` varies, shared list or not.
+* Per design point only the cross section is needed
+  (`scripts/cross_section`): `merge_qn.py --selection selection_shared
+  --coverage <frac_below_bmax>`.
+
+What differs in the output of a design point:
+
+* The list has `centrality_ref` (the smallest centrality over the
+  references) instead of `centrality` and `estimator`, so `/events/centrality`
+  and `/events/estimator` are NaN and `selection_check` is empty. The design
+  point's own TRENTo multiplicity is `/events/mult` as always.
+* `n_drawn` is the campaign's. `n_collided` is `n_drawn` minus the summed
+  weights of the listed events that did not collide at this design point
+  (`n_collided_source` says so), and `coverage` is the value given to the
+  merger. With those, "Using the weights" below applies unchanged:
+  `sum(w_i [M_i > M]) / n_collided` is the fraction of the collided events
+  inside `b_max` above a multiplicity `M`, and times `coverage` it is a
+  fraction of the inelastic cross section.
+* The summary (`selection` attribute) has `shared: true`, the references and
+  checks with their efficiencies, and no `b_max`, `coverage` or
+  `covered_centrality` of its own.
+
 ## Using the weights
 
 * Every event average is `sum(w O)/sum(w)`.

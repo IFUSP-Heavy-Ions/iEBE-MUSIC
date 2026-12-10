@@ -3,6 +3,7 @@
 docs/standard_output.md) into one file with the event axis first.
 
 Usage: merge_qn.py SOURCE_DIR OUTPUT_H5 [--selection PREFIX [--first N]]
+                   [--coverage X]
 
 SOURCE_DIR holds the qn_<id>.h5 files and the events_drawn*.csv tables of the
 design point.  Rows are sorted by event id.  Events whose fireball never
@@ -19,6 +20,15 @@ are there, because which of them have arrived depends on how long they ran.
 The attributes selection_first = N and selection_fraction = N / (lines in the
 list) are added; the weights stay 1/p_acc, so their sum estimates
 selection_fraction times the number of collided events.
+
+With a list shared by a campaign (select_events.py --shared) the summary
+cannot say how many of the drawn events collide at this design point.
+n_no_collision is then estimated by the summed weights of the listed events
+that did not collide here (divided by selection_fraction), and n_collided =
+n_drawn - n_no_collision; the attribute n_collided_source says so.  Centrality
+also needs the fraction of this design point's inelastic cross section inside
+its b_max: give it with --coverage (frac_below_bmax of scripts/cross_section);
+it is stored as the attribute coverage.
 
 A per-event file that cannot be read is skipped and named; its event then
 appears in /drawn as failed.
@@ -109,7 +119,7 @@ def create(group, name, shape, dtype):
                                 shuffle=True, maxshape=(None,) + tuple(shape[1:]))
 
 
-def merge(src_dir, out_path, selection=None, first_n=None):
+def merge(src_dir, out_path, selection=None, first_n=None, coverage=None):
     files = {}
     for f in glob.glob(os.path.join(src_dir, "qn_*.h5")):
         try:
@@ -331,6 +341,24 @@ def merge(src_dir, out_path, selection=None, first_n=None):
             if first_n is not None:
                 out.attrs["selection_first"] = int(first_n)
                 out.attrs["selection_fraction"] = first_n / n_listed
+            if summary.get("shared"):
+                # the list is not this design point's: count its collisions
+                # from the listed events that did not collide here
+                fraction = first_n / n_listed if first_n is not None else 1.0
+                missed = sum(float(accepted[ev]["weight"])
+                             for ev, s_ in fate.items()
+                             if s_ == "no_collision" and ev in accepted)
+                missed = min(int(round(missed / fraction)),
+                             int(summary["n_drawn"]))
+                out.attrs["n_no_collision"] = missed
+                out.attrs["n_collided"] = int(summary["n_drawn"]) - missed
+                out.attrs["n_collided_source"] = (
+                    "shared list: n_drawn minus the summed weights of the "
+                    "listed events without a collision at this design point")
+                out.attrs["covered_centrality"] = [
+                    0.0, 100.0 * (coverage if coverage is not None else 1.0)]
+        if coverage is not None:
+            out.attrs["coverage"] = float(coverage)
         out.attrs["n_events"] = n
     os.replace(out_path + ".tmp", out_path)
     counts = {k: sum(1 for s in fate.values() if s == k) for k in STATUS}
@@ -345,11 +373,18 @@ def main():
     ap.add_argument("--selection", help="prefix of the select_events.py files")
     ap.add_argument("--first", type=int,
                     help="merge only the first N lines of a rank-ordered list")
+    ap.add_argument("--coverage", type=float,
+                    help="fraction of this design point's inelastic cross "
+                    "section inside its b_max, recorded as the attribute "
+                    "coverage (needed with a shared list)")
     args = ap.parse_args()
     if args.first is not None and not args.selection:
         ap.error("--first needs --selection")
+    if args.coverage is not None and not 0.0 < args.coverage <= 1.0:
+        ap.error("--coverage must be in (0, 1]")
     try:
-        rc = merge(args.source_dir, args.output_h5, args.selection, args.first)
+        rc = merge(args.source_dir, args.output_h5, args.selection, args.first,
+                   args.coverage)
     finally:
         # a failed merge leaves no partial file behind
         if os.path.exists(args.output_h5 + ".tmp"):

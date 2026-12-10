@@ -238,6 +238,13 @@ trento_dict = {
     'output': 'test_path.dat',
     'reduced-thickness': 0,  ###
     'fluctuation': 1,  # gamma fluctuations
+    # True: each nucleon's gamma weight is the quantile of one uniform number
+    # (TRENTo --fluctuation-quantile, IFUSP fork 23f7e4a or later), so an
+    # event keeps its nucleons' quantiles when `fluctuation` changes.  Needed
+    # for common events between design points that differ in sigma_k.  Not
+    # the default's random stream: events differ from those drawn with False.
+    # False writes nothing, so earlier TRENTo builds keep working.
+    'fluctuation-quantile': False,
     'nucleon-width': 0.5,  # nucleon width
     'cross-section': 6.4,  # inelastic nucleon-nucleon cross-section
     'normalization': 1,  # normalization
@@ -1306,6 +1313,11 @@ def output_parameters_to_files(workfolder="."):
                 if key_name == "type":
                     continue
                 value = parameters_dict[key_name]
+                if key_name == "fluctuation-quantile":
+                    # a switch: absent from the file unless it is on
+                    if not value:
+                        continue
+                    value = "true"
 
                 if isinstance(value, list):
                     for v in value:

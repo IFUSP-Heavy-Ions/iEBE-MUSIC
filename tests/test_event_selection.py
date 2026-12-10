@@ -101,5 +101,63 @@ part = np.sum(wA[:m] * obs_A[:m]) / np.sum(wA[:m])
 assert abs(part / full - 1) < 0.01, (part, full)
 assert abs(np.sum(wA[:m]) / r_m / n - 1) < 0.03, np.sum(wA[:m]) / r_m / n   # sum of weights / rank = drawn events
 
+# 8. one list for a campaign (select_events.py --shared): acceptance at the
+# smallest centrality an event has over a few reference parameter sets.  The
+# weights are unbiased at a parameter set that is not a reference, and at a
+# reference no event weighs more than in that set's own selection
+import json, subprocess, tempfile
+def other_set(scale, k, seed):                   # same events, estimator rescaled and reshuffled
+    e = est * scale * np.random.default_rng(seed).gamma(k, 1 / k, n)
+    return e, es.centrality(e, es.calibrate(e))
+(est_1, c_1), (est_2, c_2), (est_3, c_3) = other_set(0.8, 150, 11), other_set(1.2, 150, 12), other_set(1.0, 150, 13)
+curve = {"mode": "curve", "curve": [[0, 1.0], [0.05, 1.0], [1, 0.2], [10, 0.02], [100, 0.02]]}
+p_sh = es.acceptance(np.minimum(c_1, c_2), curve)
+assert np.all(p_sh >= es.acceptance(c_1, curve)) and np.all(p_sh >= es.acceptance(c_2, curve))
+acc_sh = uu < p_sh
+obs_3 = np.sqrt(est_3) + rng.normal(0, 1, n)
+for lo, hi in ((0, 0.05), (0.05, 0.5), (0.5, 2), (2, 10), (10, 50)):
+    full = (c_3 >= lo) & (c_3 < hi)
+    sel = full & acc_sh
+    wsel = 1 / p_sh[sel]
+    assert abs(wsel.sum() / full.sum() - 1) < 5 / np.sqrt(es.effective_size(wsel)), (lo, hi, wsel.sum() / full.sum())
+    err = obs_3[sel].std() / np.sqrt(es.effective_size(wsel))
+    assert abs(np.sum(wsel * obs_3[sel]) / wsel.sum() - obs_3[full].mean()) < 5 * err, (lo, hi)
+# ... and the script: same list whatever the order of the references, no
+# centrality or estimator column, events that collide nowhere are kept
+script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "select_events.py")
+with tempfile.TemporaryDirectory() as tmp:
+    m = 60000
+    for name, e in (("r1", est_1), ("r2", est_2), ("r3", est_3)):
+        np.savez(os.path.join(tmp, name + ".npz"), event_id=ids[:m], b=np.where(e[:m] > 0, b[:m], np.nan), mult=e[:m],
+                 entropy=e[:m], b_max=1.0, master_seed=SEED)
+    with open(os.path.join(tmp, "sel.json"), "w") as fh:
+        json.dump(curve, fh)
+    def run(out, *names):
+        cmd = [sys.executable, script, "--selection", os.path.join(tmp, "sel.json"), "--out", os.path.join(tmp, out)]
+        for nm in names:
+            cmd += ["--draws", os.path.join(tmp, nm + ".npz"), "--coverage", "1"]
+        subprocess.run(cmd + ["--check-draws", os.path.join(tmp, "r3.npz"), "--check-coverage", "1"], check=True,
+                       stdout=subprocess.DEVNULL)
+        with open(os.path.join(tmp, out + ".csv")) as fh:
+            return fh.read(), json.load(open(os.path.join(tmp, out + ".json"))), np.load(os.path.join(tmp, out + ".npz"))
+    text_a, info, tab = run("a", "r1", "r2")
+    text_b, _, _ = run("b", "r2", "r1")
+    assert text_a == text_b
+    assert text_a.splitlines()[0] == "event_id,weight,p_acc,centrality_ref,u"
+    assert info["shared"] and info["n_drawn"] == m and len(info["references"]) == 2 and len(info["checks"]) == 1
+    cm = np.minimum(es.centrality(est_1[:m], es.calibrate(est_1[:m])), es.centrality(est_2[:m], es.calibrate(est_2[:m])))
+    want = uu[:m] < es.acceptance(cm, curve)
+    assert np.array_equal(tab["event_id"], ids[:m][want]) and np.allclose(tab["centrality_ref"], cm[want])
+    assert info["n_accepted_no_collision"] == np.sum(want & (est_1[:m] <= 0) & (est_2[:m] <= 0)) > 0
+    assert all(e is None or e >= 1 - 1e-9 for r in info["references"] for e in r["efficiency"])
+    assert min(e for e in info["checks"][0]["efficiency"] if e is not None) > 0.5
+    # one reference without --shared is that set's own list, as before
+    subprocess.run([sys.executable, script, "--selection", os.path.join(tmp, "sel.json"), "--out", os.path.join(tmp, "own"),
+                    "--draws", os.path.join(tmp, "r1.npz"), "--coverage", "1"], check=True, stdout=subprocess.DEVNULL)
+    own = open(os.path.join(tmp, "own.csv")).read().splitlines()[0]
+    assert own == "event_id,weight,p_acc,centrality,estimator,u"
+print("shared list: %d events from two references, efficiency at a third set %s"
+      % (info["n_accepted"], " ".join("%.2f" % e for e in info["checks"][0]["efficiency"] if e is not None)))
+
 print("effective size of the accepted sample: %.0f of %d" % (es.effective_size(w[acc]), acc.sum()))
 print("all checks passed")
