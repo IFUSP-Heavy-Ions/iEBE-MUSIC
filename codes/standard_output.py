@@ -678,6 +678,21 @@ def read_iss_parameters(fname, iss_args=""):
     return par
 
 
+def _initial_tau(folder):
+    """Initial_time_tau_0 of the run in `folder`, from the copy of MUSIC's
+    input that sweeper.sh leaves there (music_input), or None."""
+    for name in ("music_input", "music_input_mode_2"):
+        try:
+            with open(os.path.join(folder, name)) as fh:
+                for line in fh:
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[0] == "Initial_time_tau_0":
+                        return float(parts[1])
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def read_hydro_tables(folder):
     """MUSIC's per-time tables of a boost-invariant event: {name: [1, T, ncol]},
     'tau': [1, T], and the column headers.  Missing folder: empty dict."""
@@ -691,13 +706,25 @@ def read_hydro_tables(folder):
              ("meanpT_estimators", "meanpT_estimators_tau_"))
     taus = set()
     files = {}
+    # MUSIC's gpu branch names the first time step "INITIAL" instead of its
+    # tau (for all tables but nQ's); that time is Initial_time_tau_0
+    tau_initial = _initial_tau(folder)
     for key, prefix in names:
         for f in glob.glob(os.path.join(folder, prefix + "*.dat")):
-            m = re.match(re.escape(prefix) + r"([0-9.eE+-]+)\.dat$",
+            m = re.match(re.escape(prefix) + r"([0-9.eE+-]+|INITIAL)\.dat$",
                          os.path.basename(f))
-            if m:
-                files[(key, float(m.group(1)))] = f
-                taus.add(float(m.group(1)))
+            if not m:
+                continue
+            if m.group(1) == "INITIAL":
+                if tau_initial is None:
+                    continue
+                tau = tau_initial
+            else:
+                tau = float(m.group(1))
+            # one time can come from two spellings (1.5 and INITIAL)
+            tau = float("%.10g" % tau)
+            files[(key, tau)] = f
+            taus.add(tau)
     if not files:
         return {}, {}
     taus = sorted(taus)
@@ -718,7 +745,12 @@ def read_hydro_tables(folder):
                 headers[key] = ("eta_s, integral of the density, then "
                                 "(cos, sin) of ecc_n for n = 1..5")
             data = np.loadtxt(f, ndmin=2)
-            rows.append(data[0])
+            row = data[0]
+            if key.startswith("ecc_"):
+                # the gpu branch appends the centre (x_o, y_o) to the ed
+                # table; keep the 12 columns the format documents
+                row = row[:12]
+            rows.append(row)
         ncol = max((len(r) for r in rows if r is not None), default=0)
         if not ncol:
             continue

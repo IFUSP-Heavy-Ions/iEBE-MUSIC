@@ -1192,6 +1192,24 @@ def connect_ipglasma_event(res_path, initial_type, filename):
              shell=True)
 
 
+def hydro_finished(run_log):
+    """True if MUSIC's log ends with its "Finished." message.
+
+    MUSIC's exit status is not used. Up to the XSCAPE-based fork the last
+    line is "<logo> <mem> MB Finished."; the gpu branch tags its messages
+    ("<logo> <mem> MB <tag> Evolve: Finished.") and prints a summary of the
+    skipped vacuum cells after it. So: the word "Finished." among the last
+    few lines. A run that stopped early (freeze-out cell at the boundary,
+    an error) does not print it.
+    """
+    try:
+        with open(run_log, 'r', encoding="utf-8") as ftmp:
+            tail = [line.split() for line in ftmp.readlines()[-5:]]
+    except FileNotFoundError:
+        return False
+    return any("Finished." in tokens for tokens in tail)
+
+
 def run_hydro_event(final_results_folder, event_id):
     """This functions run hydro"""
     logo = "\U0001F3B6"
@@ -1204,18 +1222,10 @@ def run_hydro_event(final_results_folder, event_id):
             logo, hydro_folder_name),
               flush=True)
         # check hydro finishes properly
-        try:
-            ftmp = open(path.join(results_folder, "run.log"),
-                        'r',
-                        encoding="utf-8")
-            hydro_status = ftmp.readlines()[-1].split()[3]
-            ftmp.close()
-            if hydro_status == "Finished.":
-                print("{} Hydrodynamic run finished properly ... ".format(logo),
-                      flush=True)
-                hydro_success = True
-        except FileNotFoundError:
-            hydro_success = False
+        if hydro_finished(path.join(results_folder, "run.log")):
+            print("{} Hydrodynamic run finished properly ... ".format(logo),
+                  flush=True)
+            hydro_success = True
 
         if not hydro_success:
             print("{} Hydrodynamic run failed, rerun ... ".format(logo),
@@ -1228,9 +1238,7 @@ def run_hydro_event(final_results_folder, event_id):
         call("bash ./run_hydro.sh", shell=True)
 
         # check hydro finishes properly
-        ftmp = open("MUSIC/hydro_results/run.log", 'r', encoding="utf-8")
-        hydro_status = ftmp.readlines()[-1].split()[3]
-        if hydro_status == "Finished.":
+        if hydro_finished("MUSIC/hydro_results/run.log"):
             hydro_success = True
 
         # collect hydro results
