@@ -179,13 +179,21 @@ ENV HOME /opt/
 #              an optional rule per EoS table; grid_extent gains columns.
 #              control_dict['adaptive_grid'] is off by default: runs without
 #              it unchanged. No physics code changed)
+#   1c91d31 = "Pin MUSIC 8e04ace (upstream gpu code base); old face fluxes and time-step cap"
+#             (MUSIC on MUSIC-fluid's gpu branch, run with
+#              face_reconstruction 0 and beastModeMaxCoarsenFactor 8: the old
+#              code within statistical noise, hydro 1.8-2.0x faster, not
+#              bit-identical; TRENTo 23f7e4a with --fluctuation-quantile, off
+#              by default: TRENTo events unchanged; one event list for a
+#              campaign; the driver marks events with surface u^tau > 500
+#              hydro_failed)
 RUN cd ${HOME} && \
     mkdir iEBE-MUSIC && cd iEBE-MUSIC && \
     git init -q . && \
     git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git && \
-    git fetch -q --depth=1 origin ca5941d66951478083d080febf40a26a43823acb && \
+    git fetch -q --depth=1 origin 1c91d31b998eab9204336a4b970450dd03fbe299 && \
     git checkout -q FETCH_HEAD && \
-    test "$(git rev-parse HEAD)" = "ca5941d66951478083d080febf40a26a43823acb" && \
+    test "$(git rev-parse HEAD)" = "1c91d31b998eab9204336a4b970450dd03fbe299" && \
     cd codes && \
     bash get_code_packages.sh && \
     ./compile_code_packages.sh && \

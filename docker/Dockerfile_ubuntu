@@ -64,9 +64,9 @@ RUN cd ${HOME} \
 && mkdir iEBE-MUSIC && cd iEBE-MUSIC \
 && git init -q . \
 && git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git \
-&& git fetch -q --depth=1 origin ca5941d66951478083d080febf40a26a43823acb \
+&& git fetch -q --depth=1 origin 1c91d31b998eab9204336a4b970450dd03fbe299 \
 && git checkout -q FETCH_HEAD \
-&& test "$(git rev-parse HEAD)" = "ca5941d66951478083d080febf40a26a43823acb" \
+&& test "$(git rev-parse HEAD)" = "1c91d31b998eab9204336a4b970450dd03fbe299" \
 && cd codes \
 && bash ./get_code_packages.sh \
 && ./compile_code_packages.sh \
