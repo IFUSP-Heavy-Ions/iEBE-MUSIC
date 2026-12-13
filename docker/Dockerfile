@@ -309,3 +309,105 @@ ENV PYTHONIOENCODING utf-8
 WORKDIR ${HOME}
 
 RUN mkdir -p /opt/.local/share/trento
+
+# MINIMAL_RUNTIME=1 (with WITH_OPTIONAL_CODES=0 only) additionally removes
+# what a job never executes or reads: the compilers and build tools, headers,
+# static libraries, MPI, LLVM, the system BLAS, FFTW, the Boost libraries
+# TRENTo does not link, ICU (only those Boost libraries use it), git, perl,
+# vim, documentation, the test suites of numpy/scipy/h5py, the unlinked
+# libmusic.so and toolkit build tree, and the two NEoS4D delta f tables.
+# Those tables are read only for MUSIC EoS 20 (iSS eos_4D_foriSS.cpp), which
+# first reads iSS_tables/EOS_tables/HRG4D, a directory no image contains.
+# Nothing is compiled or reinstalled, so every binary is the file the other
+# two builds have:
+#   docker build --build-arg WITH_OPTIONAL_CODES=0 --build-arg MINIMAL_RUNTIME=1 \
+#       -t iebe-music:min .
+# The default 0 leaves the image as it was (this step then changes nothing).
+# This step is last on purpose: the layers above are shared with the other
+# builds and come from the build cache.  A Docker layer cannot shrink the ones
+# below it; the saving appears in the squashed Singularity image.
+#
+# The result cannot build anything and has no package for the compilers, so
+# it is checked here: every executable a job starts must resolve its shared
+# libraries, and python must import what the drivers import.
+ARG MINIMAL_RUNTIME=0
+RUN set -eu; \
+    C=/opt/iEBE-MUSIC/codes; \
+    if [ "${MINIMAL_RUNTIME}" != "0" ] && [ "${MINIMAL_RUNTIME}" != "1" ]; then \
+        echo "MINIMAL_RUNTIME must be 0 or 1, got ${MINIMAL_RUNTIME}" >&2; \
+        exit 1; \
+    fi; \
+    if [ "${MINIMAL_RUNTIME}" = "1" ]; then \
+        if [ -e $C/smash_code ] || [ -e /opt/pythia8315 ]; then \
+            echo "MINIMAL_RUNTIME=1 needs WITH_OPTIONAL_CODES=0" >&2; \
+            exit 1; \
+        fi; \
+        rpm -e --nodeps \
+            gcc gcc-c++ gcc-gfortran cpp binutils binutils-gold annobin \
+            gcc-plugin-annobin cmake cmake-data cmake-filesystem \
+            cmake-rpm-macros make autoconf automake m4 gdb-minimal \
+            boost-devel libstdc++-devel kernel-headers glibc-headers \
+            glibc-devel libxcrypt-devel eigen3-devel hdf5-devel libaec-devel \
+            gsl-devel fftw-devel zlib-devel libicu-devel openmpi-devel \
+            rdma-core-devel libquadmath-devel \
+            llvm-libs llvm-filesystem \
+            openmpi libfabric ucx hwloc-libs pmix \
+            openblas-openmp openblas flexiblas flexiblas-netlib \
+            flexiblas-openblas-openmp python3-numpy \
+            fftw fftw-libs fftw-libs-double fftw-libs-single fftw-libs-long \
+            fftw-libs-quad \
+            vim-common vim-enhanced vim-filesystem git git-core git-core-doc \
+            libicu cracklib-dicts; \
+        rpm -qa --queryformat '%{NAME}\n' 'boost*' \
+            | grep -v -x -E 'boost-(filesystem|program-options|system)' \
+            | xargs rpm -e --nodeps; \
+        rpm -qa --queryformat '%{NAME}\n' 'perl*' | xargs rpm -e --nodeps; \
+        rm -rf /usr/share/doc /usr/share/man /usr/share/info \
+               /usr/share/hdf5_examples /var/cache/dnf /var/cache/yum; \
+        find /usr/include -mindepth 1 -maxdepth 1 ! -name python3.9 \
+            -exec rm -rf {} +; \
+        find /usr/lib /usr/lib64 /usr/local -name '*.a' -delete; \
+        find /usr/lib/.build-id -xtype l -delete; \
+        for p in numpy scipy h5py; do \
+            find /usr/local/lib64/python3.9/site-packages/$p -type d \
+                -name tests -prune -exec rm -rf {} +; \
+        done; \
+        rm -rf $C/MUSIC_code/libmusic.so \
+               $C/hadronic_afterburner_toolkit_code/build \
+               $C/hadronic_afterburner_toolkit_code/libhadronic_afterburner_tools.so \
+               $C/iSS_code/iSS_tables/deltaf_tables/urqmd/NEoS4D_22mom_deltafCoeff.bin \
+               $C/iSS_code/iSS_tables/deltaf_tables/urqmd/NEoS4D_CE_deltafCoeff.bin \
+               $C/iSS_code/iSS_tables/deltaf_tables/urqmd/._NEoS4D_22mom_deltafCoeff.bin \
+               $C/iSS_code/iSS_tables/deltaf_tables/urqmd/._NEoS4D_CE_deltafCoeff.bin; \
+        test ! -e $C/iSS_code/iSS_tables/EOS_tables/HRG4D; \
+        for p in \
+            $C/MUSIC_code/MUSIChydro $C/MUSIC_code/EOS $C/MUSIC_code/tables \
+            $C/iSS_code/iSS.e $C/iSS_code/iSS_tables \
+            $C/iSS_code/iSS_tables/deltaf_tables/urqmd/NEoSBQS_22mom_deltafCoeff.dat \
+            $C/iSS_code/iSS_tables/deltaf_tables/urqmd/NEoSBQS_CE_deltafCoeff.dat \
+            $C/iSS_code/iSS_tables/deltaf_tables/newRTA/bulk/cs2-cfv-weights-quant.dat \
+            $C/hadronic_afterburner_toolkit_code/hadronic_afterburner_tools.e \
+            $C/hadronic_afterburner_toolkit_code/EOS \
+            $C/hadronic_afterburner_toolkit_code/ebe_scripts \
+            $C/trento_code/build/src/trento \
+            $C/isobar_sampler_code/exec/build_isobars.py \
+            /opt/iEBE-MUSIC/.git/HEAD \
+        ; do \
+            test -e "$p" || { echo "MISSING after MINIMAL_RUNTIME: $p" >&2; exit 1; }; \
+        done; \
+        for b in $C/MUSIC_code/MUSIChydro $C/iSS_code/iSS.e \
+                 $C/hadronic_afterburner_toolkit_code/hadronic_afterburner_tools.e \
+                 $C/trento_code/build/src/trento /usr/bin/python3 \
+                 /usr/bin/bash /usr/bin/tar /usr/bin/gzip /usr/bin/find \
+                 /usr/bin/awk /usr/bin/sed /usr/bin/grep; do \
+            if ldd "$b" | grep "not found"; then \
+                echo "UNRESOLVED library in $b" >&2; exit 1; \
+            fi; \
+        done; \
+        $C/trento_code/build/src/trento --version; \
+        cd /tmp; \
+        python3 -B -c "import numpy, scipy, h5py, yaml, joblib, mpmath, freestream; import scipy.special, scipy.integrate, scipy.interpolate, scipy.optimize, scipy.linalg, scipy.stats, scipy.spatial.distance; assert numpy.__version__ == '1.24.4' and scipy.__version__ == '1.10.1' and h5py.__version__ == '3.14.0', (numpy.__version__, scipy.__version__, h5py.__version__)"; \
+        PYTHONPATH=$C:$C/eos_builder:$C/isobar_sampler_code/exec \
+            python3 -B -c "import standard_output, event_selection, eos_models, eos_for_run, build_eos_table, build_isobars"; \
+        python3 -B /opt/iEBE-MUSIC/generate_jobs.py -h > /dev/null; \
+    fi

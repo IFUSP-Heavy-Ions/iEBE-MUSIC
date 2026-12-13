@@ -85,6 +85,10 @@ docker build --build-arg WITH_OPTIONAL_CODES=1 -t iebe-music:full docker/
 
 # slim image (TRENTo + hydro + iSS + decays; what campaign 2 runs)
 docker build --build-arg WITH_OPTIONAL_CODES=0 -t iebe-music:slim docker/
+
+# minimal image: the slim one without anything a job does not run or read
+docker build --build-arg WITH_OPTIONAL_CODES=0 --build-arg MINIMAL_RUNTIME=1 \
+    -t iebe-music:min docker/
 ```
 
 The build takes ~13 min of CI plus the compile of every package. `WITH_OPTIONAL_CODES=0`
@@ -92,6 +96,14 @@ deletes SMASH, UrQMD, osc2u, IPGlasma, KoMPoST, photon emission, 3dMCGlauber and
 `/opt/pythia8315`, and then **asserts** that everything an event folder needs is
 still present — if you add a dependency to the driver, add it to that keep-list
 or the slimming will silently drop it and the assert will tell you.
+`MINIMAL_RUNTIME=1` goes further, in a last step on top of the slim build's
+layers: it removes the compilers and build tools, headers, MPI, LLVM, the
+system BLAS, FFTW, unused Boost libraries, git, perl, documentation, the test
+suites of the Python packages, and two delta f tables only the 4D EoS reads.
+No binary is rebuilt. Such an image cannot compile anything, so use it only to
+run jobs; the step asserts that every executable still finds its libraries and
+that python imports what the drivers import. Build the three variants one
+after the other so that they share the cached compile layers.
 
 Publish under a name that cannot collide, and never reuse one:
 
@@ -152,6 +164,13 @@ with `WITH_OPTIONAL_CODES=0`, built on the full image's cached layers, so
 MUSIChydro, iSS.e, the toolkit, TRENTo and the drivers have the same md5 in
 both. Two decays-only events (PDG2021+, RTA delta f) give the same `qn` file
 bit for bit from either image.
+The minimal variant is `iebe-music_min_1c91d31_26352325.sif`, md5
+`263523256f23b060f0e1dc500d78ff81`, 207,937,536 bytes (`MINIMAL_RUNTIME=1`),
+with the same binaries again. Checked on decays-only events: the two above,
+and one event each with Grad22, CE, PTB and RTA delta f on the PDG2021+ and on
+the default hadron list, are identical to the slim or full image's output
+file by file, except the recorded hydro wall time; one event run with
+singularity from the `.sif` itself agrees too.
 
 ## 4. How a run is made
 

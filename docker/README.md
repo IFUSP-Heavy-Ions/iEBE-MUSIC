@@ -7,6 +7,7 @@ the framework by commit, and through it every physics code by commit
 
     docker build -t iebe-music:full .                                    # every backend
     docker build --build-arg WITH_OPTIONAL_CODES=0 -t iebe-music:slim .   # TRENTo + hydro + iSS + decays
+    docker build --build-arg WITH_OPTIONAL_CODES=0 --build-arg MINIMAL_RUNTIME=1 -t iebe-music:min .   # slim without compilers, headers, unused libraries
 
 The framework pin cannot name the commit that contains it, so it always points
 at an earlier commit: to ship a change, commit and push it, then bump the SHA
