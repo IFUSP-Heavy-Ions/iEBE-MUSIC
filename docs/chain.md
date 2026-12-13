@@ -52,7 +52,7 @@ Three layers, all immutable by construction:
 |---|---|---|---|
 | `isobar_sampler_code` | `github.com/mluzum/Isobar-Sampler` (`QGP-USP`) | `b5eab93` | deterministic seeds, faster sampler, fluctuating deformation, many events per call, on top of `Public_Release` `bc586de` |
 | `trento_code` | `github.com/IFUSP-Heavy-Ions/trento` (`QGP-USP`) | `23f7e4a` | nucleon-configuration interface, event-id mode, quantile nucleon weights (`--fluctuation-quantile`, off by default), on top of Duke-QCD `10960b2` |
-| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `8e04ace` | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is branch `gpu-port` `96ce213`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
+| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `8e04ace` | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is that of commit `96ce213`, the head of the former branch `gpu-port`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
 | `iSS_code` | `github.com/IFUSP-Heavy-Ions/iSS` (`QGP-USP`) | `0926acb` | PTB delta f, the RTA delta f with τ_R ∝ E^γ (upstream branch `newRTA`), the hadron-list selector (`particle_list`, PDG2021+) and a decayer that goes through every channel of the table, on top of upstream `XSCAPE` `d242555` |
 | `hadronic_afterburner_toolkit_code` | `github.com/IFUSP-Heavy-Ions/hadronic_afterburner_toolkit` (`QGP-USP`) | `d00b6c9` | boost-invariant dN/dy, on top of upstream `2326ba2` |
 | `3dMCGlauber_code` | `github.com/mluzum/3dMCGlauber` | `1d9856c` | (optional backend) |
@@ -136,6 +136,15 @@ boundary. No physics code changed: iSS, the afterburner toolkit and TRENTo
 have the same md5 as in `3977465` (MUSIC and SMASH stamp their build), and
 four Pb-Pb SMASH events are bit-identical to `3977465` running the same
 driver, one of them through a retry.
+The image for the next Pb-Pb campaign is
+`iebe-music_full_1c91d31_60e95310.sif`, md5
+`60e953109d42dfb04b42a86f4153a470`, 775,446,528 bytes (published 2026-12-13):
+framework `1c91d31`, the first with MUSIC on upstream's `gpu` code base
+(`8e04ace`, run with `face_reconstruction 0` and `beastModeMaxCoarsenFactor 8`)
+and TRENTo `23f7e4a`. It is not bit-identical to `ca5941d`: on two central
+Pb-Pb events of the pilot, same TRENTo event and initial eccentricities, and
+with decays only and 2M particles dN_ch/dy differs by -0.03 % and <p_T> by
+-0.03 to -0.06 % (sampling noise 0.03 %).
 
 ## 4. How a run is made
 
