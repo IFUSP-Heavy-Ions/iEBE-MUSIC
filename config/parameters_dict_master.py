@@ -476,6 +476,14 @@ kompost_dict = {
 music_dict = {
     'echo_level': 1,  # control the mount of message output to screen
     'beastMode': 0,
+    # KT face fluxes: 0 limits the same quantities as MUSIC before the gpu
+    # code base and reproduces it within noise; 1 (MUSIC's own default when
+    # beastMode > 0) is 1.4-1.5x faster but less accurate on coarse grids
+    # (dx/w 0.33-0.40: v4 up to +1.7 %, v5 about +3 %).
+    'face_reconstruction': 0,
+    # beastMode > 0 may coarsen dtau up to this factor; 8 keeps the 0.04 fm/c
+    # cap of the old code at Delta_Tau 0.005 (MUSIC's default is 4).
+    'beastModeMaxCoarsenFactor': 8,
     'mode': 2,  # MUSIC running mode 2: Evolution only.
     'Initial_profile': 9,  # type of initial condition 
     # 9: IPGlasma (full Tmunu),

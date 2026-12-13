@@ -85,19 +85,26 @@ clone_repo_at_commit \
   ad5fe9d3b26434bb1d5c29820499ef26808b5a47
 
 # download MUSIC (XSCAPE branch for SMASH/UrQMD compatibility)
-# QGP-USP = MUSIC-fluid/MUSIC XSCAPE at cfcc264 + the resummed transport
-# coefficients of upstream main (music_dict['FlagResumTransportCoeff'] = 1; the
-# XSCAPE branch split off before they were merged and ignored the flag), with
-# the bulk inverse Reynolds number of the regulator as |Pi|/(e + P) (upstream
-# chun_dev b2c918a).  Flag 0 (default) is bit-identical to cfcc264.
-# The pin adds the tabulated EoS of luizafperin/MUSIC (EOS_to_use 24), read
-# from an explicit file (EOS_table_file: the table codes/eos_builder makes for
-# each run) or from Luiza's EOS-gp/ layout (control_dict['EOS_gp_dir']), with
-# an O(1) row search (EOS 24 hydro ~5% slower than EOS 9); see docs/chain.md.
+# QGP-USP = MUSIC-fluid/MUSIC branch gpu at 7fbf23c (faster CPU code and the
+# GPU port; includes the resummed transport coefficients,
+# music_dict['FlagResumTransportCoeff']) + the IFUSP changes: the tabulated EoS
+# of luizafperin/MUSIC (EOS_to_use 24), read from an explicit file
+# (EOS_table_file: the table codes/eos_builder makes for each run) or from
+# Luiza's EOS-gp/ layout (control_dict['EOS_gp_dir']); the bulk relaxation
+# time with |1/3 - c_s^2|; a beastMode time-step doubling that does not depend
+# on the rounding of dx; regulated W and Pi in the cells the vacuum skip
+# freezes; and a stop when a freeze-out surface cell has u^tau above
+# freezeout_max_utau (500).  The pin is a merge commit whose tree is the
+# branch gpu-port at 96ce213; the code before it (XSCAPE cfcc264 + the same
+# IFUSP changes) is its first parent 2dddc18, last pinned here as 26a2d40.
+# The chain runs it with music_dict['face_reconstruction'] = 0 and
+# ['beastModeMaxCoarsenFactor'] = 8 (config/parameters_dict_master.py), which
+# reproduce the old code within statistical noise at 1.8-2.0 times its speed;
+# see docs/chain.md.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/MUSIC.git \
   MUSIC_code \
-  26a2d40ca37eef325139c6163fd6c678e4d88818 \
+  8e04acee4ef9d8d5ff1db9509ef57d0939a61ed6 \
   QGP-USP
 
 # download iSS particle sampler

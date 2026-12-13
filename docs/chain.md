@@ -52,7 +52,7 @@ Three layers, all immutable by construction:
 |---|---|---|---|
 | `isobar_sampler_code` | `github.com/mluzum/Isobar-Sampler` (`QGP-USP`) | `b5eab93` | deterministic seeds, faster sampler, fluctuating deformation, many events per call, on top of `Public_Release` `bc586de` |
 | `trento_code` | `github.com/IFUSP-Heavy-Ions/trento` (`QGP-USP`) | `23f7e4a` | nucleon-configuration interface, event-id mode, quantile nucleon weights (`--fluctuation-quantile`, off by default), on top of Duke-QCD `10960b2` |
-| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `26a2d40` | resummed transport coefficients (`FlagResumTransportCoeff`, off by default) and the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), on top of upstream `XSCAPE` `cfcc264` |
+| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `8e04ace` | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is branch `gpu-port` `96ce213`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
 | `iSS_code` | `github.com/IFUSP-Heavy-Ions/iSS` (`QGP-USP`) | `0926acb` | PTB delta f, the RTA delta f with τ_R ∝ E^γ (upstream branch `newRTA`), the hadron-list selector (`particle_list`, PDG2021+) and a decayer that goes through every channel of the table, on top of upstream `XSCAPE` `d242555` |
 | `hadronic_afterburner_toolkit_code` | `github.com/IFUSP-Heavy-Ions/hadronic_afterburner_toolkit` (`QGP-USP`) | `d00b6c9` | boost-invariant dN/dy, on top of upstream `2326ba2` |
 | `3dMCGlauber_code` | `github.com/mluzum/3dMCGlauber` | `1d9856c` | (optional backend) |
@@ -207,6 +207,25 @@ user dictionary is merged into it by `dict.update()`. Two consequences:
   zeroed out twelve design axes);
 - if the chain needs a new knob, add it to the master *and* to `MakeDictionaries.py`,
   then to the generated input files.
+
+### MUSIC settings since the gpu code base
+
+From pin `8e04ace` MUSIC is upstream's `gpu` branch (a faster CPU code; the
+chain runs it on CPUs). Two settings in `music_dict` make it reproduce the
+code pinned before, and the master sets both:
+
+- `face_reconstruction 0`: the KT face fluxes limit the same quantities as
+  before. MUSIC's own default with `beastMode > 0` is 1, which is 1.4-1.5
+  times faster but less accurate on coarse grids (dx/w 0.33-0.40: ⟨p_T⟩
+  +0.2 %, v2 +0.3-0.6 %, v4 up to +1.7 %, v5 about +3 %).
+- `beastModeMaxCoarsenFactor 8`: with `Delta_Tau 0.005` the time step is
+  coarsened to at most 0.04 fm/c, as before (MUSIC's default 4 gives 0.02).
+
+With these, 12 Pb-Pb events in each of six configurations agree with the old
+code within statistical noise (surface quantities to 0.1-0.8 %), and the hydro
+is 1.8-2.0 times faster. MUSIC stops when a freeze-out surface cell has
+u^τ above `freezeout_max_utau` (500); the driver records the largest surface
+u^τ and marks the event `hydro_failed` above the same value.
 
 ### Equation of state (MUSIC `EOS_to_use 24`)
 
