@@ -145,6 +145,13 @@ and TRENTo `23f7e4a`. It is not bit-identical to `ca5941d`: on two central
 Pb-Pb events of the pilot, same TRENTo event and initial eccentricities, and
 with decays only and 2M particles dN_ch/dy differs by -0.03 % and <p_T> by
 -0.03 to -0.06 % (sampling noise 0.03 %).
+Its slim variant for the points without an afterburner is
+`iebe-music_slim_1c91d31_4b89860a.sif`, md5
+`4b89860a998da9e7f834ef3d1d045260`, 561,147,904 bytes: the same Dockerfile
+with `WITH_OPTIONAL_CODES=0`, built on the full image's cached layers, so
+MUSIChydro, iSS.e, the toolkit, TRENTo and the drivers have the same md5 in
+both. Two decays-only events (PDG2021+, RTA delta f) give the same `qn` file
+bit for bit from either image.
 
 ## 4. How a run is made
 
