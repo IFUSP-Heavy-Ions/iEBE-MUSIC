@@ -318,6 +318,9 @@ Two options matter for wide (unconstrained) priors:
   mean 0.22, 4 modes keep 99% of the prior variance. They reproduce the
   lattice (WB) c_s^2 to rms 0.007 and at worst 0.023 (at its dip near 150
   MeV), with every |z| <= 1.
+  An optional `T_shift_GeV: T0` in the kernel measures it in ln(T - T0)
+  instead: the correlation length in T is then l (T - T0), shorter still at
+  low T (the pilot did not use it).
 - **`high_T`** continues every sample above the grid by a smooth relaxation
   to 1/3, and the table is integrated up to `top_GeV`. Stiff samples need
   this: with c_s^2 about 0.5, a 100 GeV/fm^3 cell is at T of about 1 GeV.

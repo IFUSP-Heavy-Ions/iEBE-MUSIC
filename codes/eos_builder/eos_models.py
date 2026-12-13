@@ -34,7 +34,11 @@ Spec keys:
                     With "coordinate": "lnT" and "length_lnT": l the distance
                     is ln T - ln T' instead: the correlation length grows with
                     T (l = 0.4 is a factor 1.5 in T), which keeps resolution
-                    near T_c and spends few modes at high T
+                    near T_c and spends few modes at high T.  An optional
+                    "T_shift_GeV": T0 (below T_min) makes the distance
+                    ln(T - T0) - ln(T' - T0): the correlation length in T is
+                    l (T - T0), shorter still at low T (T0 = 0.12, l = 0.6:
+                    18 MeV at 150 MeV, 170 MeV at 400 MeV)
     high_T          optional {"relax_to": c, "scale_GeV": w, "top_GeV": T_top}:
                     above the grid's T_max, phi relaxes smoothly (value and
                     slope continuous) to phi(c) over the scale w,
@@ -109,9 +113,14 @@ def freeze(spec, base_dir="."):
     if coord == "T":
         x, ell = T, float(kern["length_GeV"])
     elif coord == "lnT":
-        x, ell = np.log(T), float(kern["length_lnT"])
+        shift = float(kern.get("T_shift_GeV", 0.0))
+        if not 0 <= shift < T[0]:
+            raise ValueError("kernel T_shift_GeV must be in [0, T_min)")
+        x, ell = np.log(T - shift), float(kern["length_lnT"])
     else:
         raise ValueError("kernel coordinate: 'T' or 'lnT'")
+    if coord != "lnT" and "T_shift_GeV" in kern:
+        raise ValueError("kernel T_shift_GeV needs coordinate 'lnT'")
     C = sig**2*np.exp(-(x[:, None] - x[None, :])**2/(2*ell**2))
     if "high_T" in spec:
         _check_high_T(spec["high_T"], T[-1], cmax)
