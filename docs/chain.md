@@ -171,6 +171,20 @@ and one event each with Grad22, CE, PTB and RTA delta f on the PDG2021+ and on
 the default hadron list, are identical to the slim or full image's output
 file by file, except the recorded hydro wall time; one event run with
 singularity from the `.sif` itself agrees too.
+The images of framework `8f7d734` (MUSIC `56fbb41`, `visc_dict`; built
+2026-12-15) are `iebe-music_full_8f7d734_098bdee9.sif`, md5
+`098bdee9c124cc8b71e221316a1183ce`, 775,467,008 bytes;
+`iebe-music_slim_8f7d734_cba27ce0.sif`, md5
+`cba27ce0b811b84d4a1d5522ae141128`, 561,172,480 bytes; and
+`iebe-music_min_8f7d734_b4b8c8a5.sif`, md5
+`b4b8c8a5039e6087bc3dfb6bd663b22f`, 207,962,112 bytes. Only MUSIChydro
+differs from the `1c91d31` images among the binaries (iSS.e has the same md5).
+Checked on a 61 % Pb-Pb event, decays only, 2M particles: a run with parametric
+viscosities gives the same `qn` file, dataset for dataset, from each of the
+three images as from `min_1c91d31`; a run with eta/s(T) and zeta/s(T) from
+tables through `visc_dict` gives the same file from the minimal image as built
+as from `min_1c91d31` with the fixed MUSIC binary and the new chain files
+mounted over it, and from each of the three `.sif` files run with singularity.
 
 ## 4. How a run is made
 

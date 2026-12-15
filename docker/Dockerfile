@@ -187,13 +187,20 @@ ENV HOME /opt/
 #              by default: TRENTo events unchanged; one event list for a
 #              campaign; the driver marks events with surface u^tau > 500
 #              hydro_failed)
+#   8f7d734 = "Pin MUSIC 56fbb41: viscosity files of options 23 are read correctly"
+#             (eta/s(T) and zeta/s(T) from a model or a table, visc_dict;
+#              MUSIC 56fbb41 reads the files of its options 23 correctly.
+#              Runs without a visc_dict are unchanged: MUSIC's output is
+#              bit-identical to 8e04ace's. The design tool can place a group
+#              of axes as a maximin subset of prior draws; EoS kernels can
+#              use ln(T - T0))
 RUN cd ${HOME} && \
     mkdir iEBE-MUSIC && cd iEBE-MUSIC && \
     git init -q . && \
     git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git && \
-    git fetch -q --depth=1 origin 1c91d31b998eab9204336a4b970450dd03fbe299 && \
+    git fetch -q --depth=1 origin 8f7d734945db56b6e1b02f02ca19156e3830c23f && \
     git checkout -q FETCH_HEAD && \
-    test "$(git rev-parse HEAD)" = "1c91d31b998eab9204336a4b970450dd03fbe299" && \
+    test "$(git rev-parse HEAD)" = "8f7d734945db56b6e1b02f02ca19156e3830c23f" && \
     cd codes && \
     bash get_code_packages.sh && \
     ./compile_code_packages.sh && \
