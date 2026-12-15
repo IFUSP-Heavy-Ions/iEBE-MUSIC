@@ -19,6 +19,10 @@ The spec:
         {"name": "eos_z1", "dist": "normal", "alpha": 0.01}
      ],
      "fixed": {"number_nucleons": 208, "gamma": 0.0},
+     "groups": [
+        {"name": "eos", "axes": ["eos_z1", "eos_z2"], "pool": 100000,
+         "radius": 3.0}
+     ],
      "blocks": [
         {"name": "lattice", "every": 5, "offset": 4,
          "set": {"eos_z1": 0.0, "eos_z2": 0.0}}
@@ -31,6 +35,18 @@ axes    one design column each.  uniform and loguniform need low < high;
         box whose corners the prior never visits (default alpha 0.01,
         |z| <= 2.33); "mean" and "sigma" shift and scale it.
 fixed   columns copied into every row.
+groups  optional.  Normal axes that are placed together instead of one
+        quantile each: a pool of `pool` draws of the joint prior is made, cut
+        at |z| <= radius if "radius" is given, and the rows get the maximin
+        (farthest-point) subset of it.  The rows then fill the region the
+        prior covers evenly instead of crowding its centre; the other axes
+        keep their hypercube.  Maximin selection takes the outliers of the
+        pool first, so without a radius the pool size decides how far out
+        the rows go (10 draws per row already puts most rows beyond 3 sigma
+        in five axes); with a radius the pool only has to be large (50 or
+        more draws per row).  "alpha" of the axes is not used; "mean" and
+        "sigma" are.  Validation points are not selected: they are plain
+        draws of the prior inside the same radius.
 blocks  optional.  Rows number offset+1, offset+1+every, ... (1-based) are
         a sub-design at one value of some axes (for instance the lattice
         equation of state): the columns of "set" are constant there, and the
@@ -53,7 +69,7 @@ import sys
 
 import numpy as np
 from scipy.spatial.distance import pdist, squareform
-from scipy.stats import norm
+from scipy.stats import chi, norm
 
 DISTS = ("uniform", "loguniform", "normal")
 
@@ -95,9 +111,35 @@ def load_spec(path):
     if reserved:
         raise ValueError("reserved column names: %s" %
                          ", ".join(sorted(reserved)))
+    groups = spec.get("groups") or []
+    grouped = {}
+    for g in groups:
+        members = g.get("axes") or []
+        if not g.get("name") or len(members) < 2:
+            raise ValueError("a group needs a name and two or more axes")
+        for nm in members:
+            if nm not in names or axes[names.index(nm)]["dist"] != "normal":
+                raise ValueError("group %s: %s is not a normal axis" %
+                                 (g["name"], nm))
+            if nm in grouped:
+                raise ValueError("axis %s is in groups %s and %s" %
+                                 (nm, grouped[nm], g["name"]))
+            grouped[nm] = g["name"]
+        if int(g["pool"]) < 1:
+            raise ValueError("group %s: need pool >= 1" % g["name"])
+        if g.get("radius") is not None:
+            kept = chi.cdf(float(g["radius"]), len(members))
+            if not kept >= 0.01:
+                raise ValueError("group %s: the radius keeps less than 1 %% "
+                                 "of the prior" % g["name"])
     blocks = spec.get("blocks") or []
     seen = {}
     for b in blocks:
+        for g in groups:
+            held = set(g["axes"]) & set(b.get("set") or {})
+            if held and held != set(g["axes"]):
+                raise ValueError("block %s sets only part of group %s" %
+                                 (b.get("name"), g["name"]))
         every, offset = int(b["every"]), int(b["offset"])
         if every < 2 or not 0 <= offset < every:
             raise ValueError("block %s: need every >= 2 and "
@@ -141,6 +183,35 @@ def maximin_order(unit):
     return np.array(order)
 
 
+def group_points(group, m, rng, select=True):
+    """m points of a group in its standard normal coordinates: the maximin
+    subset of a pool of prior draws (farthest-point order, from the draw
+    nearest the centre), or with select=False simply the first m draws."""
+    k, size = len(group["axes"]), int(group["pool"])
+    if size < m:
+        raise ValueError("group %s: the pool (%d) is smaller than the number "
+                         "of rows (%d)" % (group["name"], size, m))
+    radius = group.get("radius")
+    parts, have = [], 0
+    while have < size:
+        z = rng.standard_normal((size, k))
+        if radius is not None:
+            z = z[np.linalg.norm(z, axis=1) <= float(radius)]
+        parts.append(z)
+        have += len(z)
+    pool = np.concatenate(parts)[:size]
+    if not select:
+        return pool[:m]
+    picked = [int(np.argmin(np.linalg.norm(pool, axis=1)))]
+    nearest = np.linalg.norm(pool - pool[picked[0]], axis=1)
+    for _ in range(m - 1):
+        nxt = int(np.argmax(nearest))
+        picked.append(nxt)
+        np.minimum(nearest, np.linalg.norm(pool - pool[nxt], axis=1),
+                   out=nearest)
+    return pool[picked]
+
+
 def to_physical(axis, u):
     dist = axis["dist"]
     if dist == "uniform":
@@ -170,9 +241,11 @@ def fmt(v):
     return "%.10g" % float(v)
 
 
-def build(spec, n, seed, order=True, blocks=True):
+def build(spec, n, seed, order=True, blocks=True, select=True):
     """Returns (unit, rows, which): unit[name] holds the unit-cube points of
-    "main" (all axes) and of each block (its free axes), in row order."""
+    "main" (all axes) and of each block (its free axes), in row order.  The
+    axes of a group enter the unit cube as 0.5 + z/(2 r), r the radius of the
+    group (or the largest |z| it has)."""
     axes = spec["axes"]
     names = [a["name"] for a in axes]
     fixed = spec.get("fixed") or {}
@@ -185,10 +258,29 @@ def build(spec, n, seed, order=True, blocks=True):
         free = [j for j, a in enumerate(axes)
                 if name == "main" or a["name"] not in by_name[name]["set"]]
         u = latin_hypercube(m, len(free), np.random.default_rng([seed, k]))
+        direct = {}
+        for g, group in enumerate(spec.get("groups") or []):
+            cols = [free.index(names.index(nm)) for nm in group["axes"]
+                    if names.index(nm) in free]
+            if not cols or not m:
+                continue
+            # its own generator: a group does not move the other axes
+            z = group_points(group, m, np.random.default_rng([seed, k, g]),
+                             select)
+            reach = float(group.get("radius")
+                          or np.linalg.norm(z, axis=1).max() or 1.0)
+            u[:, cols] = 0.5 + z/(2.0*reach)
+            for c, col in enumerate(cols):
+                axis = axes[free[col]]
+                direct[col] = (float(axis.get("mean", 0.0))
+                               + float(axis.get("sigma", 1.0))*z[:, c])
         if order and m > 1 and free:
-            u = u[maximin_order(u)]
+            perm = maximin_order(u)
+            u = u[perm]
+            direct = {col: v[perm] for col, v in direct.items()}
         unit[name] = u
-        values[name] = {names[j]: to_physical(axes[j], u[:, i])
+        values[name] = {names[j]: direct[i] if i in direct
+                        else to_physical(axes[j], u[:, i])
                         for i, j in enumerate(free)}
     rows, used = [], {name: 0 for name in unit}
     for i in range(n):
@@ -227,6 +319,30 @@ def separations(unit, which, sizes):
     return out
 
 
+def group_summary(spec, rows, which, sizes):
+    """Where the main rows sit in each group's standard normal coordinates:
+    |z| percentiles and the smallest pair distance within each prefix."""
+    by_name = {a["name"]: a for a in spec["axes"]}
+    out = {}
+    for group in spec.get("groups") or []:
+        z = np.array([[(float(row[nm]) - float(by_name[nm].get("mean", 0.0)))
+                       / float(by_name[nm].get("sigma", 1.0))
+                       for nm in group["axes"]]
+                      for row, w in zip(rows, which) if w == "main"])
+        r = np.linalg.norm(z, axis=1)
+        vals = []
+        for s in sizes:
+            m = which[:s].count("main")
+            if m >= 2:
+                vals.append((s, m, float(pdist(z[:m]).min())))
+        out[group["name"]] = {
+            "abs_z_median_95_max": [float(np.median(r)),
+                                    float(np.percentile(r, 95)),
+                                    float(r.max())],
+            "prefix_separation_z": vals}
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--spec", required=True)
@@ -247,7 +363,10 @@ def main():
     except (ValueError, KeyError, TypeError) as err:
         sys.exit("%s: %s" % (a.spec, err))
 
-    unit, rows, which = build(spec, a.n, a.seed, order=not a.no_order)
+    try:
+        unit, rows, which = build(spec, a.n, a.seed, order=not a.no_order)
+    except ValueError as err:
+        sys.exit("%s: %s" % (a.spec, err))
     write(a.out, spec, rows)
     sizes = sorted({s for s in (50, 100, 200, 500, 1000, 2000, a.n)
                     if 2 <= s <= a.n})
@@ -264,8 +383,18 @@ def main():
     record = {"spec": a.spec, "spec_md5": digest, "n": a.n, "seed": a.seed,
               "ordered": not a.no_order, "blocks": counts,
               "prefix_separation": sep}
+    grp = group_summary(spec, rows, which, sizes)
+    if grp:
+        record["groups"] = grp
+    for name, g in grp.items():
+        print("group %s, main rows: |z| median %.2f, 95 %% %.2f, max %.2f; "
+              "smallest pair distance in z within a prefix:" %
+              ((name,) + tuple(g["abs_z_median_95_max"])))
+        for s, m, d in g["prefix_separation_z"]:
+            print("  first %5d rows: %5d points, %.4f" % (s, m, d))
     if a.validation:
-        _, vrows, _ = build(spec, a.validation, a.seed + 1, blocks=False)
+        _, vrows, _ = build(spec, a.validation, a.seed + 1, blocks=False,
+                            select=False)
         write(a.validation_out, spec, vrows)
         record["validation"] = {"n": a.validation, "seed": a.seed + 1,
                                 "out": a.validation_out}
