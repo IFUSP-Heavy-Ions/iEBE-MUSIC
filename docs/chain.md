@@ -171,8 +171,8 @@ and one event each with Grad22, CE, PTB and RTA delta f on the PDG2021+ and on
 the default hadron list, are identical to the slim or full image's output
 file by file, except the recorded hydro wall time; one event run with
 singularity from the `.sif` itself agrees too.
-The images of framework `8f7d734` (MUSIC `56fbb41`, `visc_dict`; built
-2026-12-15) are `iebe-music_full_8f7d734_098bdee9.sif`, md5
+The images of framework `8f7d734` (MUSIC `56fbb41`, `visc_dict`; built and
+published 2026-12-15) are `iebe-music_full_8f7d734_098bdee9.sif`, md5
 `098bdee9c124cc8b71e221316a1183ce`, 775,467,008 bytes;
 `iebe-music_slim_8f7d734_cba27ce0.sif`, md5
 `cba27ce0b811b84d4a1d5522ae141128`, 561,172,480 bytes; and
