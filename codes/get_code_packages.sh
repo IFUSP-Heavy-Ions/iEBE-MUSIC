@@ -101,10 +101,14 @@ clone_repo_at_commit \
 # ['beastModeMaxCoarsenFactor'] = 8 (config/parameters_dict_master.py), which
 # reproduce the old code within statistical noise at 1.8-2.0 times its speed;
 # see docs/chain.md.
+# 56fbb41 = 8e04ace + the test references of 0a8c4b8 + the readers of
+# eta/s(T), zeta/s(T) from files (T_dependent_Shear_to_S_ratio 23,
+# T_dependent_zeta_over_s 23; a visc_dict), which gave zero viscosity before.
+# Runs that do not use those options are bit-identical to 8e04ace.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/MUSIC.git \
   MUSIC_code \
-  8e04acee4ef9d8d5ff1db9509ef57d0939a61ed6 \
+  56fbb4128ddb23507bb65c9a23f8dfb2cc9e47cc \
   QGP-USP
 
 # download iSS particle sampler
