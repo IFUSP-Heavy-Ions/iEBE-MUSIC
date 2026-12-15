@@ -34,6 +34,18 @@ Design-matrix columns (csv.DictReader; every one is required unless noted):
     beta_max           optional; support of the bounded beta_2 draw, defaults to
                        the template value or 0.5 if the template has none
     number_nucleons    optional; mass number A, defaults to the template value
+    correlation_length, correlation_strength
+                       optional; step-function short-range correlation of
+                       the nucleon sampler: range [fm] and depth (-1 is a
+                       hard core, 0 none); default to the template's values
+    correlation_volume optional, instead of correlation_length; the
+                       sampler's volume of the correlation,
+                       (4 pi / 3) correlation_strength correlation_length^3
+                       [fm^3], negative for a repulsive core (-2.14 for a
+                       hard core of 0.8 fm).  The length written to the
+                       dictionary follows from it and the depth (column or
+                       template), so a design can be uniform in the excluded
+                       volume.  0 means no correlation: depth 0 is written.
     cross-section      optional; TRENTo inelastic nucleon-nucleon cross-section
                        sigma_NN [fm^2], a campaign constant (4.23 = 42.3 mb at
                        200 GeV, 6.8 = 68 mb at ~5 TeV); defaults to the template
@@ -836,11 +848,40 @@ def f_correlation(row: dict[str, str], props: dict | None, key: str,
     return default
 
 
+def correlation_step(row: dict[str, str],
+                     props: dict | None) -> tuple[float, float]:
+    """(correlation_length, correlation_strength) of a design point.
+
+    With a correlation_volume column the length follows from the volume
+    V = (4 pi / 3) strength length^3 (the sampler's definition, fm^3) and the
+    depth; the sampler itself only reads length and strength for the step
+    function.  V and the depth must have the same sign, and V = 0 switches
+    the correlation off (depth 0, the template's length)."""
+    c_strength = f_correlation(row, props, "correlation_strength", 0.0)
+    if not str(row.get("correlation_volume", "")).strip():
+        return f_correlation(row, props, "correlation_length", 0.4), c_strength
+    if str(row.get("correlation_length", "")).strip():
+        raise ValueError("the design has both correlation_volume and "
+                         "correlation_length; give one of them")
+    volume = float(row["correlation_volume"])
+    template_length = f_correlation({}, props, "correlation_length", 0.4)
+    if volume == 0.0:
+        return template_length, 0.0
+    if c_strength == 0.0 or (volume < 0.0) != (c_strength < 0.0):
+        raise ValueError(
+            f"correlation_volume {volume} needs a correlation_strength of "
+            f"the same sign, got {c_strength}")
+    if c_strength < -1.0:
+        raise ValueError(
+            f"correlation_strength {c_strength} is below -1 (a hard core)")
+    c_length = (3.0 * volume / (4.0 * math.pi * c_strength))**(1.0 / 3.0)
+    return round(c_length, 12), c_strength
+
+
 def format_isobar_dict(section_name: str, row: dict[str, str],
                        samples: dict, props: dict | None = None) -> str:
     label = "target" if section_name == "target" else "projectile"
-    c_length = f_correlation(row, props, "correlation_length", 0.4)
-    c_strength = f_correlation(row, props, "correlation_strength", 0.0)
+    c_length, c_strength = correlation_step(row, props)
     seed_source = samples["seed_source"]["value"]
     master_seed = samples["master_seed"]["value"]
     pool_modulus = samples["pool_modulus"]["value"]
