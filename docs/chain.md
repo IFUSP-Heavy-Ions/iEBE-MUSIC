@@ -395,6 +395,38 @@ drawn with a 10 MeV correlation length. (Their 175,000-row tables made a run
 ~40 % slower than `EOS_to_use 9` with the old reader; the O(1) search makes a
 lookup ~10x faster for them too, not yet timed in a run.)
 
+### Viscosities from a model or a table (`visc_dict`)
+
+eta/s(T) and zeta/s(T) are normally MUSIC's parametric forms
+(`T_dependent_Shear_to_S_ratio 3`, `T_dependent_zeta_over_s 3`, design columns
+`shear_viscosity_3_*`, `bulk_viscosity_3_*`).  A parameter file can instead give
+either or both as a curve (`codes/eos_builder/viscosity_for_run.py`):
+
+```python
+visc_dict = {'eta':  {'model': '.../eta_model_<sha>.json', 'model_sha256': '...',
+                      'coordinates': {'eta_z1': 0.3, 'eta_z2': -1.1}},
+             'zeta': {'table': 'zeta_over_s.dat'},        # columns T [GeV], value
+             'T_grid_GeV': [0.10, 0.60]}                  # optional (default)
+```
+
+- A model is a frozen model of `eos_models.py`, the same bounded Gaussian
+  process as for c_s^2 (`cs2_max` is the ceiling of the curve, `column_prefix`
+  names its design columns).  `MakeDictionaries.py --eta-model/--zeta-model`
+  freezes a spec and writes each design point's `visc_dict`.
+- `generate_jobs.py` writes `model_parameters/MUSIC/{shear,bulk}_1DGen.bin` and
+  the record `viscosity_tables.txt`, and links the files into each event's
+  `MUSIC/EOS`; the master sets MUSIC's options 23.  The OSG generator ships
+  the model or table files with the job.
+- MUSIC's format fixes what a curve can be: exactly 100 nodes on one uniform T
+  grid shared by both coefficients, linear in between, constant beyond the
+  ends, eta/s clipped to [0, 0.5] (a curve above 0.5 is refused when the
+  tables are written).  Host code only: not on the gpu backend.
+- **Needs IFUSP MUSIC `56fbb41` or later.**  Before it (and in upstream MUSIC
+  as of 2026-12-15) the reader copies 4-byte floats into 8-byte doubles: every
+  value is ~0 and the run is ideal hydro with no message.  Seen as dN_ch/dy
+  -22 %, <pT> +16..19 % in Pb-Pb with the tabulated JETSCAPE MAP curves; with
+  the fix they reproduce the parametric run within sampling noise.
+
 ### Viscous corrections at particlization (delta f)
 
 Which delta f iSS samples with is set by three `iss_dict` keys:

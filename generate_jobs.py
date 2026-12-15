@@ -911,6 +911,37 @@ def link_eos_gp(event_folder, code_path, table, rel):
     os.symlink(table, target)
 
 
+def link_viscosity_tables(event_folder, param_folder, music):
+    """eta/s(T), zeta/s(T) from files (MUSIC options 23, visc_dict): MUSIC
+    reads EOS/shear_1DGen.bin and EOS/bulk_1DGen.bin in its working folder.
+    The event's MUSIC/EOS, usually a link to the code's folder, becomes a
+    folder of links to its entries plus the run's files in
+    model_parameters/MUSIC."""
+    names = [name for name, key in (
+        ("shear_1DGen.bin", "T_dependent_Shear_to_S_ratio"),
+        ("bulk_1DGen.bin", "T_dependent_zeta_over_s"))
+        if int(float(music.get(key, 0))) == 23]
+    if not names:
+        return
+    eos_dir = path.join(event_folder, "MUSIC", "EOS")
+    if path.islink(eos_dir):
+        code_eos = os.path.realpath(eos_dir)
+        os.unlink(eos_dir)
+        mkdir(eos_dir)
+        for entry in os.listdir(code_eos):
+            os.symlink(path.join(code_eos, entry), path.join(eos_dir, entry))
+    for name in names:
+        source = path.abspath(path.join(param_folder, "MUSIC", name))
+        if not path.isfile(source):
+            raise FileNotFoundError(
+                "{} is missing: MUSIC's file for a viscosity read from a "
+                "table (give the parameter file a visc_dict)".format(source))
+        target = path.join(eos_dir, name)
+        if path.lexists(target):
+            os.unlink(target)
+        os.symlink(source, target)
+
+
 def chain_revision():
     """Framework commit, read from .git without calling git (inside the
     image the checkout belongs to another user, and git refuses it)."""
@@ -1222,6 +1253,8 @@ def generate_event_folders(initial_condition_database, initial_condition_type,
                     path.join(event_folder, "MUSIC/EOS/shear_1DGen.bin"))
         shutil.move(bulkFileName,
                     path.join(event_folder, "MUSIC/EOS/bulk_1DGen.bin"))
+    if EOSType != 42:
+        link_viscosity_tables(event_folder, param_folder, music_input)
 
     if para_dict.control_dict['compute_photon_emission']:
         # photon
@@ -1732,6 +1765,14 @@ def main():
         eos_for_run.table_for_run(
             parameter_dict.eos_dict, path.abspath(args.par_dict),
             path.join(working_folder_name, "model_parameters"), code_path)
+    if getattr(parameter_dict, 'visc_dict', None):
+        # the run's eta/s(T) and zeta/s(T), as the files of MUSIC's options 23
+        sys.path.insert(0, path.join(code_package_path, "codes",
+                                     "eos_builder"))
+        import viscosity_for_run
+        viscosity_for_run.tables_for_run(
+            parameter_dict.visc_dict, path.abspath(args.par_dict),
+            path.join(working_folder_name, "model_parameters"))
 
     if (initial_condition_type not in ("IPGlasma", "IPGlasma+KoMPoST")
             or initial_condition_database != "self"):

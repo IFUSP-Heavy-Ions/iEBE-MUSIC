@@ -76,6 +76,19 @@ eos_dict = {'cs2_model': that file, 'cs2_model_sha256': ..., 'coordinates':
 eos_zK, or eos_seed); they must all be present.  The table itself is built
 when the job is generated (generate_jobs.py), or beforehand with
 codes/eos_builder/eos_for_run.py prebuild, which the submit files then ship.
+
+Viscosities from models (--eta-model, --zeta-model,
+codes/eos_builder/viscosity_for_run.py): eta/s(T) and/or zeta/s(T) of each
+design point from a frozen model of the same kind (a bounded Gaussian process
+in its Karhunen-Loeve coordinates; spec key cs2_max is the ceiling of the
+curve and column_prefix names the design columns, e.g. eta_z and zeta_z).
+The model is frozen into <output dir>/eta_model_<sha256 prefix>.json (or
+zeta_model_...) and every design point gets visc_dict = {'eta': {'model':
+that file, 'model_sha256': ..., 'coordinates': {its design columns}}, ...}
+plus music_dict's options 23, which read the files generate_jobs.py writes.
+The parametric columns of that coefficient (shear_viscosity_3_*, or
+bulk_viscosity_3_*) are then not needed and must be absent from the design;
+shear_relax_time_factor is still required.
     particle_list      optional; iSS's hadron list: 0 (the afterburner's
                        list) or 21 (PDG2021+); sets iss_dict['particle_list'],
                        so the EoS's hadron gas follows it
@@ -449,6 +462,22 @@ def parse_args() -> argparse.Namespace:
         "become each point's eos_dict['coordinates'].",
     )
     parser.add_argument(
+        "--eta-model",
+        type=Path,
+        default=None,
+        help="Model of eta/s(T) (a spec or a frozen model, "
+        "codes/eos_builder/eos_models.py); its design columns become each "
+        "point's visc_dict['eta']['coordinates'] and replace the "
+        "shear_viscosity_3_* columns.",
+    )
+    parser.add_argument(
+        "--zeta-model",
+        type=Path,
+        default=None,
+        help="Model of zeta/s(T), as --eta-model; replaces the "
+        "bulk_viscosity_3_* columns.",
+    )
+    parser.add_argument(
         "--grid-step-per-width",
         default=None,
         metavar="C,MIN,MAX",
@@ -603,7 +632,8 @@ def set_target_and_projectile_shapes(config: dict, row: dict[str, str]) -> None:
             }
 
 
-def update_template_values(config: dict, row: dict[str, str]) -> None:
+def update_template_values(config: dict, row: dict[str, str],
+                           viscosity_models=()) -> None:
     # Keep the same dictionary structure and defaults as the realistic template.
     set_target_and_projectile_shapes(config, row)
 
@@ -647,26 +677,28 @@ def update_template_values(config: dict, row: dict[str, str]) -> None:
     trento["b-max"] = bmax_from_design(
         row, float(trento.get("cross-section", SIGMA_NN_REF)))
 
-    music["shear_viscosity_3_eta_over_s_T_kink_in_GeV"] = float(
-        row["shear_viscosity_3_eta_over_s_T_kink_in_GeV"])
-    music["shear_viscosity_3_eta_over_s_low_T_slope_in_GeV"] = float(
-        row["shear_viscosity_3_eta_over_s_low_T_slope_in_GeV"])
-    music["shear_viscosity_3_eta_over_s_high_T_slope_in_GeV"] = float(
-        row["shear_viscosity_3_eta_over_s_high_T_slope_in_GeV"])
-    music["shear_viscosity_3_eta_over_s_at_kink"] = float(
-        row["shear_viscosity_3_eta_over_s_at_kink"])
+    if "eta" not in viscosity_models:
+        music["shear_viscosity_3_eta_over_s_T_kink_in_GeV"] = float(
+            row["shear_viscosity_3_eta_over_s_T_kink_in_GeV"])
+        music["shear_viscosity_3_eta_over_s_low_T_slope_in_GeV"] = float(
+            row["shear_viscosity_3_eta_over_s_low_T_slope_in_GeV"])
+        music["shear_viscosity_3_eta_over_s_high_T_slope_in_GeV"] = float(
+            row["shear_viscosity_3_eta_over_s_high_T_slope_in_GeV"])
+        music["shear_viscosity_3_eta_over_s_at_kink"] = float(
+            row["shear_viscosity_3_eta_over_s_at_kink"])
     music["shear_relax_time_factor"] = float(row["shear_relax_time_factor"])
 
     # CSV columns keep their historical short names; the master expects the
     # bulk_viscosity_3_zeta_over_s_* spelling, and a mismatch here is silent.
-    music["bulk_viscosity_3_zeta_over_s_max"] = float(
-        row["bulk_viscosity_3_max"])
-    music["bulk_viscosity_3_zeta_over_s_T_peak_in_GeV"] = float(
-        row["bulk_viscosity_3_T_peak_in_GeV"])
-    music["bulk_viscosity_3_zeta_over_s_width_in_GeV"] = float(
-        row["bulk_viscosity_3_width_in_GeV"])
-    music["bulk_viscosity_3_zeta_over_s_lambda_asymm"] = float(
-        row["bulk_viscosity_3_lambda_asymm"])
+    if "zeta" not in viscosity_models:
+        music["bulk_viscosity_3_zeta_over_s_max"] = float(
+            row["bulk_viscosity_3_max"])
+        music["bulk_viscosity_3_zeta_over_s_T_peak_in_GeV"] = float(
+            row["bulk_viscosity_3_T_peak_in_GeV"])
+        music["bulk_viscosity_3_zeta_over_s_width_in_GeV"] = float(
+            row["bulk_viscosity_3_width_in_GeV"])
+        music["bulk_viscosity_3_zeta_over_s_lambda_asymm"] = float(
+            row["bulk_viscosity_3_lambda_asymm"])
 
     music["T_freeze"] = float(row["T_freeze"])
 
@@ -933,6 +965,11 @@ def write_design_point_file(output_dir: Path, index_one_based: int,
                      "(codes/eos_builder/eos_for_run.py)")
         lines.append(f"eos_dict = {python_literal(config['eos_dict'])}")
         lines.append("")
+    if config.get("visc_dict"):
+        lines.append("# eta/s(T), zeta/s(T) from models "
+                     "(codes/eos_builder/viscosity_for_run.py)")
+        lines.append(f"visc_dict = {python_literal(config['visc_dict'])}")
+        lines.append("")
 
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     output_path.chmod(0o755)
@@ -1140,9 +1177,10 @@ def set_particle_list(config: dict, row: dict[str, str]) -> None:
     config["iss_dict"]["particle_list"] = PARTICLE_LISTS[key]
 
 
-def freeze_eos_model(model_path: Path, output_dir: Path):
-    """The frozen speed-of-sound model in output_dir under its content name:
-    (path, sha256, frozen model)."""
+def freeze_eos_model(model_path: Path, output_dir: Path, stem="eos_model"):
+    """The frozen speed-of-sound model (or, with another stem, viscosity
+    model) in output_dir under its content name: (path, sha256, frozen
+    model)."""
     import hashlib
     import json
     import shutil
@@ -1154,14 +1192,14 @@ def freeze_eos_model(model_path: Path, output_dir: Path):
     output_dir.mkdir(parents=True, exist_ok=True)
     if "basis" in data:  # already frozen: copy it as it is
         digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
-        target = output_dir/f"eos_model_{digest[:12]}.json"
+        target = output_dir/f"{stem}_{digest[:12]}.json"
         if not target.exists():
             shutil.copyfile(model_path, target)
         return target, digest, data
     frozen = eos_models.freeze(data, str(model_path.resolve().parent))
-    staging = output_dir/"eos_model.tmp.json"
+    staging = output_dir/f"{stem}.tmp.json"
     digest = eos_models.save_frozen(frozen, str(staging))
-    target = output_dir/f"eos_model_{digest[:12]}.json"
+    target = output_dir/f"{stem}_{digest[:12]}.json"
     staging.replace(target)
     return target, digest, frozen
 
@@ -1184,6 +1222,47 @@ def set_eos_model(config: dict, row: dict[str, str], eos_model) -> None:
         "cs2_model_sha256": digest,
         "coordinates": coords,
     }
+
+
+PARAMETRIC_VISCOSITY_COLUMNS = {
+    "eta": ("shear_viscosity_3_eta_over_s_T_kink_in_GeV",
+            "shear_viscosity_3_eta_over_s_low_T_slope_in_GeV",
+            "shear_viscosity_3_eta_over_s_high_T_slope_in_GeV",
+            "shear_viscosity_3_eta_over_s_at_kink"),
+    "zeta": ("bulk_viscosity_3_max", "bulk_viscosity_3_T_peak_in_GeV",
+             "bulk_viscosity_3_width_in_GeV", "bulk_viscosity_3_lambda_asymm"),
+}
+VISCOSITY_OPTION = {"eta": "T_dependent_Shear_to_S_ratio",
+                    "zeta": "T_dependent_zeta_over_s"}
+
+
+def set_viscosity_models(config: dict, row: dict[str, str],
+                         viscosity_models: dict) -> None:
+    """visc_dict of one design point: the frozen models of eta/s(T) and/or
+    zeta/s(T) and their coordinates.  music_dict's options 23 are written
+    too, so that a chain without visc_dict support stops (MUSIC finds no
+    file) instead of running the template's parametric curve."""
+    if not viscosity_models:
+        return
+    visc = {}
+    for which, (path, digest, frozen) in viscosity_models.items():
+        present = [c for c in PARAMETRIC_VISCOSITY_COLUMNS[which]
+                   if str(row.get(c, "")).strip()]
+        if present:
+            raise ValueError(f"--{which}-model replaces the design columns "
+                             f"{', '.join(present)}: remove them")
+        coords = {}
+        for col in frozen["columns"]:
+            value = str(row.get(col, "")).strip()
+            if not value:
+                raise ValueError(
+                    f"--{which}-model needs the design column {col}")
+            coords[col] = (int(float(value)) if col.endswith("seed")
+                           else float(value))
+        visc[which] = {"model": str(path.resolve()), "model_sha256": digest,
+                       "coordinates": coords}
+        config["music_dict"][VISCOSITY_OPTION[which]] = 23
+    config["visc_dict"] = visc
 
 
 def main() -> None:
@@ -1218,6 +1297,19 @@ def main() -> None:
     if eos_model:
         print(f"EoS model: {eos_model[0]} (columns "
               f"{', '.join(eos_model[2]['columns'])})")
+    viscosity_models = {}
+    for which, model_path in (("eta", args.eta_model),
+                              ("zeta", args.zeta_model)):
+        if model_path:
+            viscosity_models[which] = freeze_eos_model(
+                model_path, output_dir, stem=f"{which}_model")
+            print(f"{which}/s model: {viscosity_models[which][0]} (columns "
+                  f"{', '.join(viscosity_models[which][2]['columns'])})")
+    columns = [c for m in ([eos_model] if eos_model else [])
+               + list(viscosity_models.values()) for c in m[2]["columns"]]
+    if len(set(columns)) != len(columns):
+        raise SystemExit("the EoS, eta/s and zeta/s models share design "
+                         "columns: give each its own column_prefix")
 
     template_ns = load_template(template_path)
     base_config = {
@@ -1259,13 +1351,14 @@ def main() -> None:
             base_config["hadronic_afterburner_toolkit_dict"])
         config["control_dict"]["walltime"] = "20:00:00"
 
-        update_template_values(config, row)
+        update_template_values(config, row, viscosity_models)
         set_grid_step(config, grid_step_rule)
         set_box_rule(config, box_rules, one_based_index)
         set_deltaf_models(config, row, args.deltaf_models)
         set_eos_gp(config, row, args.eos_gp_dir)
         set_particle_list(config, row)
         set_eos_model(config, row, eos_model)
+        set_viscosity_models(config, row, viscosity_models)
 
         dir_name = f"DesignPoint{one_based_index}"
         point_dir = output_dir/dir_name

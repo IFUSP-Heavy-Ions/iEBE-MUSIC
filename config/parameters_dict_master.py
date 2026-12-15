@@ -1183,6 +1183,27 @@ def update_parameters_dict(par_dict_path, ran_seed):
                              "set music_dict['use_eps_for_freeze_out'] = 0")
         music_dict['EOS_to_use'] = 24
         music_dict['EOS_table_file'] = 'eos_table.txt'
+    # eta/s(T), zeta/s(T) from a model or a table (visc_dict, see
+    # codes/eos_builder/viscosity_for_run.py): generate_jobs.py writes
+    # model_parameters/MUSIC/{shear,bulk}_1DGen.bin and links them into each
+    # event's MUSIC/EOS, where MUSIC's options 23 read them.  (These options
+    # need IFUSP MUSIC 56fbb41 or later; before it they gave zero viscosity.)
+    visc_dict = getattr(parameters_dict, 'visc_dict', None)
+    if visc_dict:
+        unknown = set(visc_dict) - {'eta', 'zeta', 'T_grid_GeV'}
+        if unknown or not set(visc_dict) & {'eta', 'zeta'}:
+            raise ValueError("visc_dict takes 'eta' and/or 'zeta' and "
+                             "'T_grid_GeV'; got %s" % sorted(visc_dict))
+        if 'eta' in visc_dict:
+            music_dict['T_dependent_Shear_to_S_ratio'] = 23
+        if 'zeta' in visc_dict:
+            music_dict['T_dependent_zeta_over_s'] = 23
+    elif int(parameters_dict.control_dict.get('EOSType', 0)) != 42:
+        # (EOSType 42 fetches its own files from a database)
+        for key in ('T_dependent_Shear_to_S_ratio', 'T_dependent_zeta_over_s'):
+            if int(music_dict.get(key, 0)) == 23:
+                raise ValueError("music_dict['%s'] = 23 reads a file that "
+                                 "only a visc_dict provides" % key)
     if 'compute_photon_emission' in parameters_dict.control_dict:
         if parameters_dict.control_dict['compute_photon_emission']:
             music_dict['output_evolution_data'] = 2

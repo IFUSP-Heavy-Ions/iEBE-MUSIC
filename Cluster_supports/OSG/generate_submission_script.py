@@ -71,6 +71,13 @@ def detect_eos_files(param_file):
             if key in eos:
                 files.append(eos_for_run.locate(eos[key], param_dir))
         files += sorted(glob.glob(path.join(param_dir, "eos_table_*.dat")))
+    visc = dict(ns.get("visc_dict") or {})
+    if visc:
+        # the models or tables of eta/s(T) and zeta/s(T)
+        sys.path.insert(0, path.join(find_repo_root(), "codes", "eos_builder"))
+        import viscosity_for_run
+        files += [f for f in viscosity_for_run.input_files(
+            visc, path.dirname(path.abspath(param_file))) if f not in files]
     return files
 
 
