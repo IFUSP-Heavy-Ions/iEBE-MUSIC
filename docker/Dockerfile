@@ -194,13 +194,22 @@ ENV HOME /opt/
 #              bit-identical to 8e04ace's. The design tool can place a group
 #              of axes as a maximin subset of prior draws; EoS kernels can
 #              use ln(T - T0))
+#   22781ca = "Free streaming with a local velocity as an option"
+#             (MUSIC b78d2ec: cells frozen out at the first time step get
+#              their weight per unit rapidity, which raises yields by 0.1-2 %
+#              from central to peripheral at T_freeze 136 MeV and more at
+#              higher T_freeze; shear_relax_time_max, master default 100 fm,
+#              MUSIC's own default 10; eta/s with a hadron-gas branch
+#              (gp_logit_hadron_blend); free_streaming_dict['model'] =
+#              'local_velocity' with fs_alpha of IFUSP-Heavy-Ions/local_v_fs
+#              e285a19, off by default: the free streaming is unchanged)
 RUN cd ${HOME} && \
     mkdir iEBE-MUSIC && cd iEBE-MUSIC && \
     git init -q . && \
     git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git && \
-    git fetch -q --depth=1 origin 8f7d734945db56b6e1b02f02ca19156e3830c23f && \
+    git fetch -q --depth=1 origin 22781ca6a792363ac9aaf1dbc172ccd5d4131830 && \
     git checkout -q FETCH_HEAD && \
-    test "$(git rev-parse HEAD)" = "8f7d734945db56b6e1b02f02ca19156e3830c23f" && \
+    test "$(git rev-parse HEAD)" = "22781ca6a792363ac9aaf1dbc172ccd5d4131830" && \
     cd codes && \
     bash get_code_packages.sh && \
     ./compile_code_packages.sh && \
@@ -233,6 +242,7 @@ RUN yum clean all && rm -rf /root/.cache/pip
 #   trento_code         -> build/src/trento
 #   photonEmission_code -> hydro_photonEmission.e, ph_rates/
 #   isobar_sampler_code -> exec/build_isobars.py
+#   freestream_local_code -> fs_alpha.py
 #
 # WITH_OPTIONAL_CODES selects the campaign scope:
 #   1 (default) full image. smash_code and urqmd_code stay, and so does
@@ -286,6 +296,7 @@ RUN set -eux; \
         $C/photonEmission_hydroInterface_code/hydro_photonEmission.e \
         $C/photonEmission_hydroInterface_code/ph_rates \
         $C/isobar_sampler_code/exec/build_isobars.py \
+        $C/freestream_local_code/fs_alpha.py \
     ; do \
         test -e "$p" || { echo "MISSING after slimming: $p" >&2; exit 1; }; \
     done; \
@@ -398,6 +409,7 @@ RUN set -eu; \
             $C/hadronic_afterburner_toolkit_code/ebe_scripts \
             $C/trento_code/build/src/trento \
             $C/isobar_sampler_code/exec/build_isobars.py \
+            $C/freestream_local_code/fs_alpha.py \
             /opt/iEBE-MUSIC/.git/HEAD \
         ; do \
             test -e "$p" || { echo "MISSING after MINIMAL_RUNTIME: $p" >&2; exit 1; }; \
@@ -414,7 +426,7 @@ RUN set -eu; \
         $C/trento_code/build/src/trento --version; \
         cd /tmp; \
         python3 -B -c "import numpy, scipy, h5py, yaml, joblib, mpmath, freestream; import scipy.special, scipy.integrate, scipy.interpolate, scipy.optimize, scipy.linalg, scipy.stats, scipy.spatial.distance; assert numpy.__version__ == '1.24.4' and scipy.__version__ == '1.10.1' and h5py.__version__ == '3.14.0', (numpy.__version__, scipy.__version__, h5py.__version__)"; \
-        PYTHONPATH=$C:$C/eos_builder:$C/isobar_sampler_code/exec \
-            python3 -B -c "import standard_output, event_selection, eos_models, eos_for_run, build_eos_table, build_isobars"; \
+        PYTHONPATH=$C:$C/eos_builder:$C/isobar_sampler_code/exec:$C/freestream_local_code \
+            python3 -B -c "import standard_output, event_selection, eos_models, eos_for_run, build_eos_table, build_isobars, viscosity_models, viscosity_for_run, fs_alpha"; \
         python3 -B /opt/iEBE-MUSIC/generate_jobs.py -h > /dev/null; \
     fi

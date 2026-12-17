@@ -185,6 +185,25 @@ three images as from `min_1c91d31`; a run with eta/s(T) and zeta/s(T) from
 tables through `visc_dict` gives the same file from the minimal image as built
 as from `min_1c91d31` with the fixed MUSIC binary and the new chain files
 mounted over it, and from each of the three `.sif` files run with singularity.
+The images of framework `22781ca` (MUSIC `b78d2ec`, eta/s with a hadron-gas
+branch, optional local-velocity free streaming; built 2026-12-17) are
+`iebe-music_full_22781ca_68213d3e.sif`, md5
+`68213d3ec389061844393a34fb8ec117`, 778,067,968 bytes;
+`iebe-music_slim_22781ca_a6143f0b.sif`, md5
+`a6143f0b1ac1b3fe51cefe34b22a767d`, 563,777,536 bytes; and
+`iebe-music_min_22781ca_0077d08f.sif`, md5
+`0077d08f1571cb68f55b304aa164078b`, 210,558,976 bytes. Only MUSIChydro
+differs from the `8f7d734` images among the binaries. Results are not those of
+`8f7d734`: the cells frozen out at the first time step now carry their full
+weight (see "Cells frozen out at the initial time") and the master's
+`shear_relax_time_max` is 100. Checked at three design points of a test
+design (a 0.05 % Pb-Pb event at two of them, a 30 % event at the third),
+decays only, with eta/s, zeta/s and the EoS from frozen models: with the
+conformal and with the local-velocity free streaming, each image as built gives
+the same `qn` file, dataset for dataset, as `min_8f7d734` with MUSIC `b78d2ec`
+and the chain files of `22781ca` mounted over it (all three points in the
+minimal image, the 30 % event in the other two), and so does each of the three
+`.sif` files run with singularity (30 % event).
 
 ## 4. How a run is made
 
