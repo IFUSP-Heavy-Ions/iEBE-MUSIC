@@ -1296,6 +1296,26 @@ def generate_event_folders(initial_condition_database, initial_condition_type,
     # seeds).  control_dict['deltaf_models'] maps a model name to its iSS
     # parameter overrides; the driver reads the list from this file, and
     # without it runs iSS once with iSS_parameters.dat as before.
+    # Free streaming with a local velocity (free_streaming_dict['model']):
+    # the driver reads the model from this file and imports fs_alpha from
+    # its own folder; without the file it runs the conformal free streaming
+    # as before.
+    fs_dict = getattr(para_dict, 'free_streaming_dict', {})
+    if fs_dict.get('model', 'conformal') == 'local_velocity':
+        fs_module = path.join(code_path, 'freestream_local_code',
+                              'fs_alpha.py')
+        if not path.isfile(fs_module):
+            raise FileNotFoundError(
+                "free_streaming_dict['model'] = 'local_velocity' needs {} "
+                "(codes/get_code_packages.sh fetches it)".format(fs_module))
+        shutil.copy(fs_module, event_folder)
+        with open(path.join(event_folder, 'free_streaming.json'), 'w') as f:
+            json.dump({'model': 'local_velocity',
+                       'alpha': float(fs_dict.get('alpha', 1.0)),
+                       'v_min': float(fs_dict.get('v_min', 0.0)),
+                       'v_max': float(fs_dict.get('v_max', 1.0))},
+                      f, indent=1)
+
     deltaf_models = para_dict.control_dict.get('deltaf_models')
     if deltaf_models:
         for name, overrides in deltaf_models.items():

@@ -16,6 +16,13 @@ Without a profile a lumpy, asymmetric test profile is used.  Checks:
 3. The flow points down the energy-density gradient in MUSIC's frame.  The
    same statistic with the x/y components left in TRENTo's frame is printed
    for contrast; it must be clearly worse, or the check cannot see the error.
+4. Free streaming with a local velocity (free_streaming_dict['model'] =
+   'local_velocity'; needs codes/freestream_local_code): the table has a 19th
+   column, the bulk pressure that MUSIC's Initial_profile 94 reads.  Rebuilt
+   as MUSIC does, T^munu = (e + P + Pi) u u - (P + Pi) g + pi with P from the
+   equation of state reproduces the free-streamed tensor, the longitudinal
+   pressure vanishes, and with one velocity 1 everywhere the first 18 columns
+   are those of the conformal table.
 
 Exit status 1 if any check fails.
 """
@@ -75,6 +82,8 @@ def read_like_music(path, tau0):
     pi[..., 0, 1] = pi[..., 1, 0] = pitaux
     pi[..., 0, 2] = pi[..., 2, 0] = pitauy
     pi[..., 1, 2] = pi[..., 2, 1] = pixy
+    if d.shape[1] > 18:  # the bulk pressure of Initial_profile 94 [GeV/fm^3]
+        return e, u, pi*drv.HBARC, pietaeta*drv.HBARC, col(18)
     return e, u, pi*drv.HBARC, pietaeta*drv.HBARC
 
 
@@ -133,6 +142,55 @@ def main():
     print(f"3. e-weighted cos(u, grad e): {good:+.3f} as written, "
           f"{swapped:+.3f} with x/y left in TRENTo's frame")
     ok &= good < -0.5 and good < swapped - 0.2
+
+    # 4. local velocity: the bulk-pressure column
+    sys.path.insert(0, os.path.join(ROOT, "codes", "freestream_local_code"))
+    try:
+        import fs_alpha
+    except ImportError:
+        print("4. skipped: codes/freestream_local_code/fs_alpha.py not found")
+    else:
+        # a non-conformal equation of state with a dip in P/e, as QCD has
+        e_tab = np.geomspace(1e-6, 1e4, 4000)
+        eos = fs_alpha.TabulatedEoS(
+            e_tab, e_tab/3.*(1. - 0.5/(1. + (np.log(e_tab/0.5)/2.)**2)))
+        # the velocity needs a profile in GeV/fm^2
+        fl = fs_alpha.FreeStreamer(prof, grid_max, tau, eos=eos)
+        loc = os.path.join(tmp, "local.dat")
+        drv.freestream_to_music_table(fl, loc, grid_max, fl.bulk_pressure())
+        e, u, pi, pietaeta, bulk = read_like_music(loc, tau)
+        Ptot = eos(e) + bulk
+        T = ((e + Ptot)[..., None, None]*np.einsum('...i,...j', u, u)
+             - Ptot[..., None, None]*g + pi)
+        T_fl = fl.Tuv()[..., perm, :][..., :, perm]
+        live = fl.energy_density() > 1e-3*fl.energy_density().max()
+        scale = fl.Tuv(0, 0).max()
+        dT = np.abs(T - T_fl)[live].max()/scale
+        PL = np.abs(Ptot + pietaeta)[live].max()/scale
+        w = np.where(live, e, 0.)
+        ratio = np.sum(w*bulk/np.maximum(eos(e), 1e-300))/np.sum(w)
+        ratio_c = np.sum(w*(e/3. - eos(e))/np.maximum(eos(e), 1e-300))/np.sum(w)
+        print(f"4. local velocity {fl.velocity_field.min():.2f}-"
+              f"{fl.velocity_field.max():.2f}: max |T_MUSIC - T_freestream| "
+              f"/ max T^00 = {dT:.2e}, max |tau^2 T^etaeta| / max T^00 = "
+              f"{PL:.2e}")
+        print(f"   e-weighted Pi/P = {ratio:+.3f} (conformal e/3 - P on the "
+              f"same cells: {ratio_c:+.3f}); unsolved directions "
+              f"{fl.unconverged}")
+        ok &= (dT < 1e-5 and PL < 1e-5 and fl.unconverged == 0
+               and abs(ratio) < 0.2*abs(ratio_c))
+        one = os.path.join(tmp, "one.dat")
+        f1 = fs_alpha.FreeStreamer(prof, grid_max, tau, vmin=1., vmax=1.)
+        drv.freestream_to_music_table(f1, one, grid_max,
+                                      f1.bulk_pressure(eos))
+        a = np.loadtxt(new, skiprows=1)
+        b = np.loadtxt(one, skiprows=1)
+        same18 = np.abs(a - b[:, :18]).max()
+        cells = fs.energy_density().ravel() > 0
+        dbulk = np.abs(b[:, 18] - (a[:, 3]/3. - eos(a[:, 3])))[cells].max()
+        print(f"   velocity 1: max |column difference| to the conformal "
+              f"table {same18:.1e}, max |Pi - (e/3 - P)| {dbulk:.1e} GeV/fm^3")
+        ok &= same18 < 1e-9*scale and dbulk < 1e-5*scale
 
     print("PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)

@@ -22,7 +22,7 @@ physics codes; examples use that campaign's design points and paths.
 |---|---|---|---|
 | nucleon positions | Isobar-Sampler, branch `QGP-USP` | `codes/isobar_sampler_code/` | the branch carries the deterministic seeds and the deformation fluctuations (`sigma_beta_2/3`, `sigma_gamma`) |
 | initial condition | TRENTo | `codes/trento_code/` | `IFUSP-Heavy-Ions/trento`, branch `QGP-USP` |
-| free streaming | `freestream` (pip) | — | pinned in the Dockerfile; physics-critical |
+| free streaming | `freestream` (pip); optionally `fs_alpha` | —; `codes/freestream_local_code/` | pinned in the Dockerfile; physics-critical. `free_streaming_dict['model'] = 'local_velocity'` uses `fs_alpha.py` of `IFUSP-Heavy-Ions/local_v_fs`, branch `QGP-USP` (see "Free streaming") |
 | hydrodynamics | MUSIC | `codes/MUSIC_code/` | EOS tables downloaded at build time |
 | particlization | iSS | `codes/iSS_code/` | `IFUSP-Heavy-Ions/iSS`, branch `QGP-USP`: carries the PTB delta f |
 | afterburner | UrQMD or SMASH, or `decay` (none) | `codes/urqmd_code/`, `codes/smash_code/` | `afterburner_type: "decay"` is what campaign 2 uses |
@@ -275,6 +275,42 @@ code within statistical noise (surface quantities to 0.1-0.8 %), and the hydro
 is 1.8-2.0 times faster. MUSIC stops when a freeze-out surface cell has
 u^τ above `freezeout_max_utau` (500); the driver records the largest surface
 u^τ and marks the event `hydro_failed` above the same value.
+
+### Free streaming (`free_streaming_dict`)
+
+`'model': 'conformal'` (default) is Duke's `freestream`: massless particles at
+the speed of light for the time `tau`, then Landau matching. The tensor has
+P + Pi = e/3, so with a QCD equation of state hydro starts with a positive bulk
+pressure e/3 - P(e) (30-45 % of P in Pb-Pb at 1.5 fm/c), which MUSIC's
+`Initial_profile 9` sets.
+
+`'model': 'local_velocity'` lets every point of the profile stream with its own
+speed, v^2 = 3 alpha P(e)/e with e = profile/tau and P(e) **the run's own
+equation of state** (`EOS_to_use 24`: the table of the `eos_dict`; 9 and 91:
+MUSIC's hotQCD tables), clipped to `[v_min, v_max]`. With `alpha` = 1 a uniform
+system has P + Pi = P(e): hydro starts with the equilibrium pressure, the bulk
+pressure is below 1 % of P, the energy per unit rapidity is the same, and the
+initial transverse flow is 14-18 % smaller (Pb-Pb, 1.5 fm/c). `alpha` < 1 gives
+a negative bulk pressure. The code is `fs_alpha.py` of
+`IFUSP-Heavy-Ions/local_v_fs` (a fork of `github.com/warduz/local_v_fs`, itself
+a fork of Duke's `freestream`; our branch is a vectorized rewrite of the model,
+2 s for 220 x 220 cells), fetched into `codes/freestream_local_code` and copied
+by `generate_jobs.py` into the event folders that use it, with the options in
+`free_streaming.json`.
+
+- The driver writes the bulk pressure as a 19th column of the hand-off table
+  and MUSIC must read it: `Initial_profile 94`, which the master sets when the
+  parameter file leaves it open and demands when it says 9 (9 would overwrite
+  the bulk pressure with the conformal value). The conformal table keeps its
+  18 columns.
+- The velocity depends on the absolute energy density, so on the TRENTo
+  normalisation and on `tau`; the profile must be in GeV/fm^2, as it is.
+- For each point and direction the emission distance solves
+  R = v(x - R n) tau. The driver prints `tau max|grad v|`; below 1 the solution
+  is unique, above 1 several emission points can reach a point from one
+  direction and one of them is used (seen only in the empty far tail of the
+  profile, where the energy is conserved to 1e-6 all the same).
+- `scripts/check_freestream_table.py` covers the table of both models.
 
 ### Equation of state (MUSIC `EOS_to_use 24`)
 

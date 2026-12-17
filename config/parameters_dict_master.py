@@ -258,7 +258,21 @@ free_streaming_dict = {
     'tau': 1.0,  # free-streaming duration (fm/c)
     'grid_max': 10.0,  # transverse half-size (fm)
     'grid_step': 0.2,  # transverse grid spacing (fm)
+    # 'conformal': massless free streaming at the speed of light (Duke's
+    #   freestream); hydro starts with P + Pi = e/3.
+    # 'local_velocity': every point streams with v^2 = 3 alpha P(e)/e,
+    #   e = profile/tau and P(e) the run's own equation of state, clipped to
+    #   [v_min, v_max] (codes/freestream_local_code, the IFUSP fork of
+    #   github.com/warduz/local_v_fs).  With alpha = 1 hydro starts with the
+    #   equilibrium pressure and almost no bulk pressure.  Needs
+    #   Initial_profile 94 (the bulk pressure is read from the table; set
+    #   automatically) and EOS_to_use 9, 91 or 24.
+    'model': 'conformal',
+    'alpha': 1.0,
+    'v_min': 0.0,
+    'v_max': 1.0,
 }
+FREE_STREAMING_MODELS = ('conformal', 'local_velocity')
 
 # IPGlasma
 ipglasma_dict = {
@@ -1138,7 +1152,40 @@ def update_parameters_dict(par_dict_path, ran_seed):
         if hasattr(parameters_dict, 'seeds_conf_dict'):
             seeds_conf_dict.update(parameters_dict.seeds_conf_dict)
         if hasattr(parameters_dict, 'free_streaming_dict'):
+            unknown = (set(parameters_dict.free_streaming_dict)
+                       - set(free_streaming_dict))
+            if unknown:
+                raise ValueError("free_streaming_dict: unknown keys %s"
+                                 % sorted(unknown))
             free_streaming_dict.update(parameters_dict.free_streaming_dict)
+        fs_model = free_streaming_dict['model']
+        if fs_model not in FREE_STREAMING_MODELS:
+            raise ValueError("free_streaming_dict['model'] must be one of %s"
+                             % (FREE_STREAMING_MODELS,))
+        if fs_model == 'local_velocity':
+            if not (0. <= float(free_streaming_dict['v_min'])
+                    <= float(free_streaming_dict['v_max']) <= 1.):
+                raise ValueError("free_streaming_dict: need "
+                                 "0 <= v_min <= v_max <= 1")
+            if not float(free_streaming_dict['alpha']) > 0.:
+                raise ValueError("free_streaming_dict['alpha'] must be > 0")
+            # MUSIC's profile 9 sets Pi = e/3 - P(e) itself, the conformal
+            # value; 94 reads Pi from the table the driver writes.
+            profile = parameters_dict.music_dict.setdefault(
+                'Initial_profile', 94)
+            if int(profile) == 9:
+                raise ValueError(
+                    "free_streaming_dict['model'] = 'local_velocity' needs "
+                    "music_dict['Initial_profile'] = 94 (9 would replace its "
+                    "bulk pressure by the conformal e/3 - P)")
+            eos_id = int(parameters_dict.music_dict.get(
+                'EOS_to_use', music_dict['EOS_to_use']))
+            if eos_id not in (9, 91, 24):
+                raise ValueError(
+                    "free_streaming_dict['model'] = 'local_velocity' takes "
+                    "its velocity from the run's equation of state, which "
+                    "the driver can read for EOS_to_use 9, 91 and 24 only "
+                    "(got %d)" % eos_id)
         if 'Initial_Distribution_input_filename' not in parameters_dict.music_dict:
             parameters_dict.music_dict[
                 'Initial_Distribution_input_filename'] = ('initial/e.dat')

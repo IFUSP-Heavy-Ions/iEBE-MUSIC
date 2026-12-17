@@ -108,7 +108,44 @@ def convert_matrix_to_table(infile,
 HBARC = 0.19733  # GeV fm
 
 
-def freestream_to_music_table(fs, outfile, grid_max):
+def read_free_streaming_model(fname="free_streaming.json"):
+    """The free-streaming model generate_jobs.py chose for this run
+    (free_streaming_dict['model']), or None for the conformal one."""
+    if not path.exists(fname):
+        return None
+    with open(fname) as f:
+        model = json.load(f)
+    if model.get("model") != "local_velocity":
+        raise ValueError("{}: unknown free-streaming model {!r}".format(
+            fname, model.get("model")))
+    return model
+
+
+def music_equation_of_state(fs_alpha, music_input="MUSIC/music_input_mode_2"):
+    """P(e) [GeV/fm^3] of the equation of state MUSIC will run with, for
+    the local free-streaming velocity and the bulk pressure of the table.
+
+    EOS_to_use 24: the table of this run (EOS_table_file; columns e, T, P,
+    ... after one header line).  9 and 91: MUSIC's hotQCD binaries.
+    """
+    eos_id = int(float(read_input_value(music_input, "EOS_to_use")))
+    if eos_id == 24:
+        table = read_input_value(music_input, "EOS_table_file")
+        if not table:
+            raise ValueError("local-velocity free streaming with EOS_to_use "
+                             "24 needs EOS_table_file (an eos_dict)")
+        data = np.loadtxt(path.join("MUSIC", table), skiprows=1)
+        return fs_alpha.TabulatedEoS(data[:, 0], data[:, 2])
+    names = {9: "hrg_hotqcd_eos_binary.dat",
+             91: "hrg_hotqcd_eos_SMASH_binary.dat"}
+    if eos_id not in names:
+        raise ValueError("local-velocity free streaming: no reader for "
+                         "EOS_to_use {}".format(eos_id))
+    return fs_alpha.table_eos(path.join("MUSIC", "EOS", "hotQCD",
+                                        names[eos_id]))
+
+
+def freestream_to_music_table(fs, outfile, grid_max, bulk=None):
     """Write the Landau-matched free-streaming T^munu as a MUSIC table.
 
     Same layout as convert_matrix_to_table (and a byte-identical e column), but
@@ -130,6 +167,11 @@ def freestream_to_music_table(fs, outfile, grid_max):
     transversality and tracelessness); u^eta and pi^{x,y}eta vanish for
     boost-invariant free streaming.  Cells without a timelike Landau frame
     (e = 0) are written at rest with pi = 0.
+
+    With `bulk` (an array like e, GeV/fm^3) a 19th column holds the bulk
+    pressure, which MUSIC's Initial_profile 94 reads (and divides by hbarc)
+    instead of setting e/3 - P_eos(e): for free streaming that is not
+    conformal.  Without it the table is the 18 columns it always was.
     """
     e = fs.energy_density()
     n_grid = e.shape[0]
@@ -154,6 +196,8 @@ def freestream_to_music_table(fs, outfile, grid_max):
         pixx_m.ravel(), pixy_m.ravel(), zeros,
         piyy_m.ravel(), zeros, zeros,
     ])
+    if bulk is not None:
+        table = np.column_stack([table, np.where(empty, 0., bulk).ravel()])
     header = f"# dummy 1 etamax= 0 xmax= {n_grid} ymax= {n_grid} deta= 0 dx= {step} dy= {step}"
     np.savetxt(outfile, table, fmt="%.6e", header=header, comments='')
 
@@ -1152,7 +1196,35 @@ def connect_trento_event(res_path, initial_type, filename, free_stream_tau,
                     "with Grid_size_in_x/y = 2 grid-max/grid-step".format(
                         key, int(float(value)), n_actual, grid_max,
                         grid_step))
-        fs = freestream.FreeStreamer(initial, grid_max, free_stream_tau)
+        fs_model = read_free_streaming_model()
+        bulk = None
+        if fs_model is None:
+            fs = freestream.FreeStreamer(initial, grid_max, free_stream_tau)
+        else:
+            # every point streams with v^2 = 3 alpha P(e)/e of the run's own
+            # equation of state; MUSIC takes the bulk pressure from the table
+            import fs_alpha
+            eos = music_equation_of_state(fs_alpha)
+            fs = fs_alpha.FreeStreamer(
+                initial, grid_max, free_stream_tau, vmax=fs_model["v_max"],
+                vmin=fs_model["v_min"], alpha=fs_model["alpha"], eos=eos)
+            bulk = fs.bulk_pressure()
+            profile = read_input_value(music_input, "Initial_profile")
+            print("   \U0001F9FE  free streaming with a local velocity: "
+                  "alpha {:g}, v {:.3f}-{:.3f}, tau max|grad v| {:.2f}, "
+                  "{} unsolved directions; MUSIC Initial_profile {}".format(
+                      fs_model["alpha"], fs.velocity_field.min(),
+                      fs.velocity_field.max(), fs.velocity_gradient,
+                      fs.unconverged, profile), flush=True)
+            if fs.unconverged:
+                raise RuntimeError("free streaming: {} directions without a "
+                                   "solved emission point".format(
+                                       fs.unconverged))
+            if profile is None or int(float(profile)) != 94:
+                raise ValueError(
+                    "free streaming with a local velocity needs MUSIC "
+                    "Initial_profile 94 (it reads the bulk pressure of the "
+                    "table), got {}".format(profile))
         e = fs.energy_density()
         e_path = path.join(res_path, "e.dat")
         np.savetxt(e_path, e)
@@ -1161,7 +1233,7 @@ def connect_trento_event(res_path, initial_type, filename, free_stream_tau,
 
         # Full T^munu table; MUSIC's Initial_profile decides how much of it
         # hydro uses (92 = e only).
-        freestream_to_music_table(fs, hydro_out, grid_max)
+        freestream_to_music_table(fs, hydro_out, grid_max, bulk)
         hydro_initial_file = "MUSIC/initial/e.dat"
         if path.exists(hydro_initial_file) or path.islink(hydro_initial_file):
             remove(hydro_initial_file)

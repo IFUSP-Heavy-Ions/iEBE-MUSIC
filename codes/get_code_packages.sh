@@ -84,6 +84,18 @@ clone_repo_at_commit \
   kompost_code \
   ad5fe9d3b26434bb1d5c29820499ef26808b5a47
 
+# free streaming with a local velocity (free_streaming_dict['model'] =
+# 'local_velocity'): fs_alpha.py of the IFUSP fork of github.com/warduz/local_v_fs
+# (itself a fork of Duke's freestream), a vectorized rewrite of the model at
+# c6e92a1 that takes the run's equation of state.  One Python module;
+# generate_jobs.py copies it into the event folders that use it.  The
+# conformal free streaming stays the freestream package of pip (Dockerfile).
+clone_repo_at_commit \
+  https://github.com/IFUSP-Heavy-Ions/local_v_fs.git \
+  freestream_local_code \
+  e285a190ca1f7f209c77e755adf9f681efcd4a85 \
+  QGP-USP
+
 # download MUSIC (XSCAPE branch for SMASH/UrQMD compatibility)
 # QGP-USP = MUSIC-fluid/MUSIC branch gpu at 7fbf23c (faster CPU code and the
 # GPU port; includes the resummed transport coefficients,

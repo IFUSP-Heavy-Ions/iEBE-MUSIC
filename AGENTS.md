@@ -435,6 +435,11 @@ defaults — prefer those over guessing flags.
   0.5 silently (tables included) and limit tau_pi to 10 fm, which leaves a kink in the response
   to a hadron-gas eta/s once b_pi (eta/s)/T > 10 fm. The master sets `shear_relax_time_max` 100;
   an older MUSIC ignores the key.
+- **Local-velocity free streaming needs MUSIC `Initial_profile 94`.** With
+  `free_streaming_dict['model'] = 'local_velocity'` the driver writes the bulk pressure as a 19th
+  column of `hydro.dat`; profile 9 ignores it and sets the conformal e/3 - P instead, silently
+  undoing the model. The master sets 94 when the parameter file leaves the profile open and stops
+  when it says 9. The velocity comes from the run's own EoS (EOS_to_use 9, 91, 24 only).
 - **`MUSIChydro`'s md5 changes with every framework commit, even at the same MUSIC pin.**
   `get_code_packages.sh` deletes each component's `.git`, and MUSIC's CMake stamps
   `git log -1` into the binary (`GIT_COMMIT_HASH`), so it finds the framework repository and
