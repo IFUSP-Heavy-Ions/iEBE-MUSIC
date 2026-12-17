@@ -578,7 +578,13 @@ music_dict = {
         0.0,  # a_high, d(\eta/s)/dT above the kink [GeV^-1]
     'shear_viscosity_3_eta_over_s_at_kink': 0.12,  # (eta/s)_kink
     'shear_relax_time_factor':
-        5.0,  # b_pi = T*tau_pi/(\eta/s); MUSIC's default, NOT a design axis
+        5.0,  # b_pi = T*tau_pi/(\eta/s); MUSIC's default
+    # upper limit of tau_pi = b_pi*eta/(e + P) [fm]. MUSIC's default is 10 fm,
+    # which binds inside the fluid once b_pi*(eta/s)/T > 10 fm (b_pi = 8 and a
+    # hadron-gas eta/s > 0.85 at 136 MeV) and then leaves a kink in the
+    # response to eta/s; with 100 fm only cells below T ~ 25 MeV are limited.
+    # Read by IFUSP MUSIC from b78d2ec on (ignored before).
+    'shear_relax_time_max': 100.0,
     'muB_dependent_Shear_to_S_ratio':
         1,  # flag to use temperature dep. \eta/s(T, muB)
     'shear_muBf0p2':

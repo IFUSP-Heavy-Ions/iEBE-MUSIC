@@ -52,7 +52,7 @@ Design-matrix columns (csv.DictReader; every one is required unless noted):
     shear_viscosity_3_eta_over_s_T_kink_in_GeV, ..._low_T_slope_in_GeV,
     ..._high_T_slope_in_GeV, ..._at_kink
                        T_eta, a_low, a_high, (eta/s)_kink
-    shear_relax_time_factor    b_pi (fixed in the current design)
+    shear_relax_time_factor    b_pi = T tau_pi/(eta/s)
     bulk_viscosity_3_max, bulk_viscosity_3_T_peak_in_GeV,
     bulk_viscosity_3_width_in_GeV, bulk_viscosity_3_lambda_asymm
                        (zeta/s)_max, T_zeta, w_zeta, lambda_zeta. These CSV
@@ -93,7 +93,10 @@ Viscosities from models (--eta-model, --zeta-model,
 codes/eos_builder/viscosity_for_run.py): eta/s(T) and/or zeta/s(T) of each
 design point from a frozen model of the same kind (a bounded Gaussian process
 in its Karhunen-Loeve coordinates; spec key cs2_max is the ceiling of the
-curve and column_prefix names the design columns, e.g. eta_z and zeta_z).
+curve and column_prefix names the design columns, e.g. eta_z and zeta_z), or
+from a model of codes/eos_builder/viscosity_models.py (that process in the QGP
+joined to a hadron-gas branch; two more columns, the hadronic amplitude and
+the midpoint of the joining window in GeV, e.g. eta_za and eta_Tm).
 The model is frozen into <output dir>/eta_model_<sha256 prefix>.json (or
 zeta_model_...) and every design point gets visc_dict = {'eta': {'model':
 that file, 'model_sha256': ..., 'coordinates': {its design columns}}, ...}
@@ -478,7 +481,8 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=None,
         help="Model of eta/s(T) (a spec or a frozen model, "
-        "codes/eos_builder/eos_models.py); its design columns become each "
+        "codes/eos_builder/eos_models.py or viscosity_models.py); its "
+        "design columns become each "
         "point's visc_dict['eta']['coordinates'] and replace the "
         "shear_viscosity_3_* columns.",
     )
@@ -1229,15 +1233,21 @@ def freeze_eos_model(model_path: Path, output_dir: Path, stem="eos_model"):
     sys.path.insert(0, str(Path(__file__).resolve().parent/"codes"
                            /"eos_builder"))
     import eos_models
+    import viscosity_models
     data = json.loads(model_path.read_text())
     output_dir.mkdir(parents=True, exist_ok=True)
-    if "basis" in data:  # already frozen: copy it as it is
+    blend = viscosity_models.is_blend(data)
+    if blend and stem == "eos_model":
+        raise SystemExit(f"{model_path}: model {data['model']} is a "
+                         "viscosity model, not a speed-of-sound model")
+    if "columns" in data:  # already frozen: copy it as it is
         digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
         target = output_dir/f"{stem}_{digest[:12]}.json"
         if not target.exists():
             shutil.copyfile(model_path, target)
         return target, digest, data
-    frozen = eos_models.freeze(data, str(model_path.resolve().parent))
+    frozen = (viscosity_models if blend else eos_models).freeze(
+        data, str(model_path.resolve().parent))
     staging = output_dir/f"{stem}.tmp.json"
     digest = eos_models.save_frozen(frozen, str(staging))
     target = output_dir/f"{stem}_{digest[:12]}.json"

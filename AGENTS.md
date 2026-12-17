@@ -421,6 +421,20 @@ defaults — prefer those over guessing flags.
   from other hadron lists, so particlization with PDG2021+ is slightly inconsistent unless the
   EoS is built from PDG2021+ (an `eos_dict` run with `particle_list = 21` does that). With SMASH the master now keeps
   `EOS_to_use 24` instead of forcing 91.
+- **MUSIC's surface files hold d^3 sigma without the factor tau.** iSS multiplies by it. A flux
+  summed from the file (entropy, particle number, any flux-weighted average) needs
+  `tau * u.dsigma`; without it early cells are over-weighted and the "entropy" rises ~70 % from
+  T_sw 135 to 165 MeV (a check script did this until 2026-12-16).
+- **Before MUSIC pin `b78d2ec` the cells frozen out at tau_0 had a tenth of their weight.**
+  `Do_FreezeOut_lowtemp 1` writes the cells that start below the switching energy density on an
+  equal-tau surface; in boost-invariant runs their element used delta_eta = 0.1 while every other
+  element is per unit rapidity. Deficit in dN_ch/dy for Pb-Pb at 0.05 / 30 / 61 %: 0.1-0.2 / 0.5 /
+  2.0 % at T_sw 136 MeV, 1.3 / 2.3 / 13 % at 165 MeV. Every earlier campaign has it; do not compare
+  peripheral yields across the pin without accounting for it. See docs/chain.md.
+- **eta/s above 0.5 and `shear_relax_time_max` need MUSIC `b78d2ec`.** Earlier pins clip eta/s at
+  0.5 silently (tables included) and limit tau_pi to 10 fm, which leaves a kink in the response
+  to a hadron-gas eta/s once b_pi (eta/s)/T > 10 fm. The master sets `shear_relax_time_max` 100;
+  an older MUSIC ignores the key.
 - **`MUSIChydro`'s md5 changes with every framework commit, even at the same MUSIC pin.**
   `get_code_packages.sh` deletes each component's `.git`, and MUSIC's CMake stamps
   `git log -1` into the binary (`GIT_COMMIT_HASH`), so it finds the framework repository and

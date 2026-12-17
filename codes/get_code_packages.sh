@@ -105,10 +105,18 @@ clone_repo_at_commit \
 # eta/s(T), zeta/s(T) from files (T_dependent_Shear_to_S_ratio 23,
 # T_dependent_zeta_over_s 23; a visc_dict), which gave zero viscosity before.
 # Runs that do not use those options are bit-identical to 8e04ace.
+# b78d2ec = 56fbb41 + (d7c50fd) the cells frozen out at tau_0
+# (Do_FreezeOut_lowtemp) written per unit rapidity in boost-invariant runs:
+# they had a tenth of their weight, 0.2-2 % of the entropy at T_sw 136 MeV
+# and up to 14 % in peripheral events at 165 MeV; + the input
+# shear_relax_time_max (limit of tau_pi, default 10 fm as before) and eta/s
+# of a file used as given (it was clipped at 0.5).  The hydro evolution is
+# bit-identical to 56fbb41 when shear_relax_time_max is 10; only d sigma_tau
+# of the tau_0 rows of the surface changes.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/MUSIC.git \
   MUSIC_code \
-  56fbb4128ddb23507bb65c9a23f8dfb2cc9e47cc \
+  b78d2ecd4ded4cc6a32bd29d68979ba29d10aa45 \
   QGP-USP
 
 # download iSS particle sampler

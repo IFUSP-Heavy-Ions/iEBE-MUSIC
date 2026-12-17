@@ -52,7 +52,7 @@ Three layers, all immutable by construction:
 |---|---|---|---|
 | `isobar_sampler_code` | `github.com/mluzum/Isobar-Sampler` (`QGP-USP`) | `b5eab93` | deterministic seeds, faster sampler, fluctuating deformation, many events per call, on top of `Public_Release` `bc586de` |
 | `trento_code` | `github.com/IFUSP-Heavy-Ions/trento` (`QGP-USP`) | `23f7e4a` | nucleon-configuration interface, event-id mode, quantile nucleon weights (`--fluctuation-quantile`, off by default), on top of Duke-QCD `10960b2` |
-| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `56fbb41` (= `8e04ace` + the readers of the viscosity files of options 23; other runs bit-identical) | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is that of commit `96ce213`, the head of the former branch `gpu-port`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
+| `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `b78d2ec` (= `8e04ace` + the readers of the viscosity files of options 23 + the cells frozen out at τ₀ at their full weight + `shear_relax_time_max` and η/s of a file used as given; see "Viscosities from a model or a table" and "Cells frozen out at the initial time") | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is that of commit `96ce213`, the head of the former branch `gpu-port`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
 | `iSS_code` | `github.com/IFUSP-Heavy-Ions/iSS` (`QGP-USP`) | `0926acb` | PTB delta f, the RTA delta f with τ_R ∝ E^γ (upstream branch `newRTA`), the hadron-list selector (`particle_list`, PDG2021+) and a decayer that goes through every channel of the table, on top of upstream `XSCAPE` `d242555` |
 | `hadronic_afterburner_toolkit_code` | `github.com/IFUSP-Heavy-Ions/hadronic_afterburner_toolkit` (`QGP-USP`) | `d00b6c9` | boost-invariant dN/dy, on top of upstream `2326ba2` |
 | `3dMCGlauber_code` | `github.com/mluzum/3dMCGlauber` | `1d9856c` | (optional backend) |
@@ -425,21 +425,61 @@ visc_dict = {'eta':  {'model': '.../eta_model_<sha>.json', 'model_sha256': '...'
 
 - A model is a frozen model of `eos_models.py`, the same bounded Gaussian
   process as for c_s^2 (`cs2_max` is the ceiling of the curve, `column_prefix`
-  names its design columns).  `MakeDictionaries.py --eta-model/--zeta-model`
-  freezes a spec and writes each design point's `visc_dict`.
+  names its design columns), or of `viscosity_models.py` (below).
+  `MakeDictionaries.py --eta-model/--zeta-model` freezes a spec and writes
+  each design point's `visc_dict`.
+- `viscosity_models.py`, model `gp_logit_hadron_blend`: the bounded Gaussian
+  process in the QGP, joined below the crossover to a hadron-gas branch
+  h_0 (T_ref/T)^p whose amplitude is a coordinate, over a window (smooth step
+  of half-width d) whose midpoint T_m is a coordinate too:
+  value = c(T)/(1 + e^phi), phi = phi_mean - (1 - w) sigma_a z_a
+  + w sum_k z_k B_k(T), with the ceiling c and the mean interpolated in the
+  logarithm between the two regions.  For a fixed window it is one Gaussian
+  process whose two regions are independent, so the hadron gas can be pinned
+  to a microscopic model (`amplitude_for`: SMASH's eta/s ~ 0.86 is
+  z_a = +1.4 with the Pb-Pb prior) without touching the QGP prior.  Design
+  columns: the QGP coordinates, `<...>za` and `<...>Tm` [GeV].
 - `generate_jobs.py` writes `model_parameters/MUSIC/{shear,bulk}_1DGen.bin` and
   the record `viscosity_tables.txt`, and links the files into each event's
   `MUSIC/EOS`; the master sets MUSIC's options 23.  The OSG generator ships
   the model or table files with the job.
 - MUSIC's format fixes what a curve can be: exactly 100 nodes on one uniform T
   grid shared by both coefficients, linear in between, constant beyond the
-  ends, eta/s clipped to [0, 0.5] (a curve above 0.5 is refused when the
-  tables are written).  Host code only: not on the gpu backend.
+  ends.  Host code only: not on the gpu backend.
+- eta/s above 0.5 **needs IFUSP MUSIC `b78d2ec` or later**: before it MUSIC
+  clipped eta/s at 0.5 for every option (the parametric forms still are).
+  The same commit adds `shear_relax_time_max`, the upper limit of
+  tau_pi = b_pi eta/(e + P), which was a constant 10 fm.  Where that limit
+  binds inside the fluid (b_pi (eta/s)/T > 10 fm: b_pi = 8 and eta/s > 0.85
+  at 136 MeV) the response to eta/s has a kink (flow anisotropy of a central
+  Pb-Pb event +1.9 % over a scan of the hadronic eta/s from 0.5 to 1.4
+  instead of -1.2 %), which an emulator cannot follow; the master sets
+  100 fm.
 - **Needs IFUSP MUSIC `56fbb41` or later.**  Before it (and in upstream MUSIC
   as of 2026-12-15) the reader copies 4-byte floats into 8-byte doubles: every
   value is ~0 and the run is ideal hydro with no message.  Seen as dN_ch/dy
   -22 %, <pT> +16..19 % in Pb-Pb with the tabulated JETSCAPE MAP curves; with
   the fix they reproduce the parametric run within sampling noise.
+
+### Cells frozen out at the initial time
+
+With `Do_FreezeOut_lowtemp 1` (the master's default) MUSIC writes the cells
+that start below the switching energy density (and above `epsFO_low`,
+0.05 GeV/fm^3) on a surface of constant tau_0.  Up to MUSIC `56fbb41`, and in
+upstream MUSIC as of 2026-12-16, a boost-invariant run wrote their
+d sigma_tau with a rapidity width of 0.1 while every other surface element is
+per unit rapidity, so the sampler gave them a tenth of their particles.
+Pb-Pb 5.02 TeV, free streaming to 1.5 fm, events at 0.05 / 30 / 61 %
+centrality: these cells hold 0.2 / 0.5 / 2.2 % of the entropy at
+T_sw = 136 MeV and 1.4 / 2.9 / 14 % at 160-165 MeV; with the element
+corrected (`b78d2ec`) dN_ch/dy rises by 0.1-0.2 / 0.5 / 2.0 % and
+1.3 / 2.3 / 13 % respectively (at 61 % and 165 MeV also <pT> +3 %, p/pi
+-11 %).  Every campaign run with an earlier pin has this deficit; it is small
+at low T_sw and in central collisions, and grows with T_sw and centrality.
+
+MUSIC's surface files hold d^3 sigma_mu **without** the factor tau (the
+sampler multiplies by it): an entropy or particle flux summed from the file
+needs it.
 
 ### Viscous corrections at particlization (delta f)
 

@@ -14,8 +14,9 @@ A parameter file asks for it with
 Either of 'eta' and 'zeta' may be left out; that coefficient then keeps the
 parametric form of music_dict.  A 'model' is a frozen model of eos_models.py
 (the same bounded Gaussian process as for c_s^2: value = ceiling/(1 + e^phi),
-spec key cs2_max = the ceiling, column_prefix e.g. "eta_z"); a 'table' is a
-text file with columns T [GeV], value.  File names are looked up next to the
+spec key cs2_max = the ceiling, column_prefix e.g. "eta_z") or of
+viscosity_models.py (that process in the QGP joined to a hadron-gas branch
+below the crossover); a 'table' is a text file with columns T [GeV], value.  File names are looked up next to the
 parameter file, then in the working directory (a grid worker gets them in the
 job folder).
 
@@ -25,8 +26,10 @@ EOS/shear_1DGen.bin and EOS/bulk_1DGen.bin in MUSIC's working folder, each
 exactly 100 pairs of float32 (T [GeV], value) on ONE uniform T grid shared by
 both files, interpolated linearly and constant beyond the ends.  The curve is
 therefore resampled on 100 nodes over T_grid_GeV, and held at its end values
-outside the range the model or table covers.  MUSIC clips eta/s to [0, 0.5];
-a curve outside that range is refused here instead.
+outside the range the model or table covers.  Since IFUSP MUSIC b78d2ec the
+curve of a file is used as given (before, eta/s was clipped at 0.5), and the
+shear relaxation time is limited by shear_relax_time_max (the master sets
+100 fm): a hadron-gas eta/s of order 1 needs both.
 
     viscosity_for_run.py <parameter file> <out dir>     write the files (check)
 """
@@ -39,13 +42,13 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import eos_models  # noqa: E402
+import viscosity_models  # noqa: E402
 
 N_NODES = 100  # fixed in MUSIC's reader
 DEFAULT_GRID = (0.10, 0.60)  # GeV
 FILES = {"eta": "shear_1DGen.bin", "zeta": "bulk_1DGen.bin"}
 MUSIC_OPTION = {"eta": "T_dependent_Shear_to_S_ratio",
                 "zeta": "T_dependent_zeta_over_s"}
-ETA_OVER_S_MAX = 0.5  # MUSIC clips eta/s here (TransportCoeffs)
 RECORD = "viscosity_tables.txt"
 
 
@@ -64,8 +67,10 @@ def sha256_of(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def curve(which, source, param_dir):
-    """(T [GeV], value, description) of one coefficient."""
+def curve(which, source, param_dir, Tn):
+    """(T [GeV], value, description) of one coefficient; Tn are the nodes
+    MUSIC will read (a model that can be evaluated anywhere is evaluated
+    there)."""
     keys = set(source)
     if "model" in keys:
         unknown = keys - {"model", "model_sha256", "coordinates"}
@@ -79,8 +84,14 @@ def curve(which, source, param_dir):
             raise ValueError("%s: sha256 %s, the parameter file says %s"
                              % (mpath, digest, want))
         frozen = eos_models.load_frozen(mpath)
-        z = eos_models.coordinates(frozen, source.get("coordinates") or {})
-        T, value = eos_models.cs2_of(frozen, z)
+        if viscosity_models.is_blend(frozen):
+            T = Tn
+            value = viscosity_models.value_of(
+                frozen, source.get("coordinates") or {}, Tn)
+        else:
+            z = eos_models.coordinates(frozen,
+                                       source.get("coordinates") or {})
+            T, value = eos_models.cs2_of(frozen, z)
         what = "model %s sha256 %s coordinates %s" % (
             os.path.basename(mpath), digest,
             json.dumps(source.get("coordinates") or {}, sort_keys=True))
@@ -101,9 +112,6 @@ def curve(which, source, param_dir):
     if not np.all(np.isfinite(value)) or np.any(value < 0):
         raise ValueError("visc_dict['%s']: values must be finite and >= 0"
                          % which)
-    if which == "eta" and value.max() > ETA_OVER_S_MAX:
-        raise ValueError("visc_dict['eta']: eta/s reaches %.3f, MUSIC clips "
-                         "it at %.1f" % (value.max(), ETA_OVER_S_MAX))
     return T, value, what
 
 
@@ -134,7 +142,7 @@ def write_tables(visc_dict, param_dir, out_dir):
     for which in ("eta", "zeta"):
         if which not in visc_dict:
             continue
-        T, value, what = curve(which, visc_dict[which], param_dir)
+        T, value, what = curve(which, visc_dict[which], param_dir, Tn)
         # constant beyond the range of the source, as MUSIC is beyond the
         # nodes
         on_nodes = np.interp(Tn, T, value)
