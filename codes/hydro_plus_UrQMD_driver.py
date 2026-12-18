@@ -205,6 +205,39 @@ def freestream_to_music_table(fs, outfile, grid_max, bulk=None):
 ############################################################################################
 
 
+def sanitize_strings_file(file_name):
+    """3dMCGlauber writes eta_s_0 = -nan for a participant that was created
+    at t = z = 0 (tau_0 = 0; a remnant without a string of its own).  MUSIC
+    does not use the value there: with tau_0 = 0 the string ends at tau_form
+    (getStringEndTau) and is deposited whole at that time
+    (stringEtaProfileForStep), whatever eta_s_0 is.  But the nan breaks the
+    reading of the row: MUSIC before the gpu branch (upstream main at 84734ad,
+    the XSCAPE-based fork) stops parsing the row there and leaves the fields
+    after it unset, without a message; the gpu branch refuses the file.
+    Write 0 instead.  Returns the number of rows changed; a nan anywhere
+    else is left alone, for MUSIC to refuse."""
+    with open(file_name, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    n_fixed = 0
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith("#"):
+            continue
+        cols = line.split()
+        if len(cols) > 4 and "nan" in cols[4].lower():
+            try:
+                tau_0 = float(cols[3])
+            except ValueError:
+                continue
+            if tau_0 == 0.:
+                cols[4] = "0.00000000e+00"
+                lines[i] = "  ".join(cols) + "\n"
+                n_fixed += 1
+    if n_fixed:
+        with open(file_name, "w", encoding="utf-8") as f:
+            f.writelines(lines)
+    return n_fixed
+
+
 def get_initial_condition(database, initial_type, iev, event_id, seed_add,
                           final_results_folder, para_dict):
     """This funciton get initial conditions"""
@@ -323,6 +356,10 @@ def get_initial_condition(database, initial_type, iev, event_id, seed_add,
             else:
                 print("3D MC-Glauber event exists ...")
                 print("No need to rerun ...")
+            n_fixed = sanitize_strings_file(file_name)
+            if n_fixed:
+                print("3D MC-Glauber: eta_s_0 = nan set to 0 in {} row(s) "
+                      "with tau_0 = 0".format(n_fixed), flush=True)
             shutil.copy(file_name, "MUSIC/initial/strings.dat")
             shutil.copy(
                 file_name,
