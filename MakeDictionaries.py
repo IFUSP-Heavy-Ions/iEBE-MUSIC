@@ -1152,6 +1152,13 @@ def set_grid_step(config: dict, rule) -> None:
     dx = round(min(hi, max(lo, c*float(trento["nucleon-width"]))), 3)
     half_cells = int(math.ceil(float(trento["grid-max"])/dx - 1e-9))
     grid_max = round(half_cells*dx, 6)
+    # TRENTo makes ceil(2 grid-max/grid-step) cells. In floating point that is
+    # one more than 2*half_cells for about one step in eight (0.177 fm:
+    # 40.002/0.177 = 226.00000000000003), and the driver then stops the run
+    # because MUSIC's cell count differs from the table's. Lower the
+    # half-width by 1e-6 fm until TRENTo's own arithmetic gives the count.
+    while int(math.ceil(2.*grid_max/dx)) > 2*half_cells:
+        grid_max = round(grid_max - 1e-6, 6)
     trento["grid-step"] = dx
     trento["grid-max"] = grid_max
     free_stream["grid_step"] = dx
