@@ -68,7 +68,11 @@ zr96-c2 event: about 12 eta and 1.2 Sigma0 against 230 charged hadrons and
 about 30 % low (Sigma0 -> Lambda gamma). `codes/standard_output.py` decays them
 after the cascade, before summing, with the channels of iSS's
 `pdg-urqmd_v3.3+.dat` (phase space, seeded by event id and variant); the number
-done is the variant attribute `end_decays`. phi decays before it can be counted
+done is the variant attribute `end_decays`. UrQMD writes momenta in single
+precision, which no longer hold the mass of a mother near beam rapidity (3+1D
+runs: E of hundreds of GeV); where E^2 - p^2 is more than 1 % off the recorded
+mass the decay starts from the recorded mass and the momentum (nothing changes
+at |y| < 4). phi decays before it can be counted
 on every path; it is not a row in version 1.
 
 ## 2. File layout

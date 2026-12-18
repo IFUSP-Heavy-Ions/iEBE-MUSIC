@@ -302,6 +302,18 @@ def end_decays(parts, rng, rng_vertex=None):
         if not len(sel):
             continue
         p4 = np.column_stack([sel["E"], sel["px"], sel["py"], sel["pz"]])
+        # UrQMD records momenta in single precision: for E of hundreds of GeV
+        # (|y| above ~6, 3D events) E^2 - p^2 no longer holds the mass, and a
+        # mother that comes out below its three-body threshold never leaves
+        # the sampling loop of _decay.  Where the kinematic mass is more than
+        # 1 % off the recorded one, the energy is rebuilt from the latter.
+        # Single precision stays within 0.2 % up to |y| = 4, so nothing
+        # changes there (tests/test_end_decays.py).
+        p2 = np.sum(p4[:, 1:]**2, 1)
+        m_kin = np.sqrt(np.maximum(p4[:, 0]**2 - p2, 0.0))
+        off = (sel["mass"] > 0) & (np.abs(m_kin - sel["mass"])
+                                   > 1e-2*sel["mass"])
+        p4[off, 0] = np.sqrt(sel["mass"][off]**2 + p2[off])
         # decay vertex: proper lifetime tau0 [fm], lab displacement p/M tau0
         tau0 = (rng_vertex.exponential(HBARC/END_DECAY_WIDTH[pdg], len(sel))
                 if rng_vertex is not None else np.zeros(len(sel)))
