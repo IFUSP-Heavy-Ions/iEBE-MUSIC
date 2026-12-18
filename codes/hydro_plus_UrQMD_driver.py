@@ -1972,7 +1972,12 @@ def run_spvn_analysis(urqmd_file_path,
 
     call("bash ./run_analysis_spvn.sh", shell=True)
 
-    if para_dict_.get('prune_flow_output', True):
+    # The pruning drops the (eta, pT) tables and the rapidity windows, which
+    # carry no information in a boost-invariant run only.
+    boost_invariant = read_input_value("MUSIC/music_input_mode_2",
+                                       "boost_invariant")
+    if (para_dict_.get('prune_flow_output', True)
+            and str(boost_invariant).strip() != "0"):
         prune_spvn_output(spvn_folder)
 
     curr_time = time.asctime()

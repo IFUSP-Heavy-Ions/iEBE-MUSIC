@@ -126,6 +126,10 @@ Dropped as useless for 2D boost-invariant runs: `*_pTeta_distribution*`
 Kept: all `_vndata_diff_y_*` and `_vndata_y_*`, the unidentified/all-charged
 references, and the yields.
 
+The pruning is for boost-invariant runs only: when MUSIC's `boost_invariant` is 0
+(a 3+1D run, e.g. from 3D MC-Glauber) the driver keeps every table, the
+`*_pTeta_distribution*` and the 16 rapidity windows of the `9999` tables included.
+
 Note the retained `_y_` filenames still read `_y_-0.5_0.5` after changing `rap_min`/`rap_max`;
 the name is stale in the compiled toolkit but the data is correct. Do not parse the
 rapidity acceptance out of the filename — take it from the parameter file.
