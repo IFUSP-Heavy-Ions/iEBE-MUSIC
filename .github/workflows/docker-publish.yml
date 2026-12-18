@@ -75,7 +75,9 @@ jobs:
           context: ./docker
           file: ./docker/Dockerfile
           push: ${{ github.event_name != 'pull_request' && env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_PASSWORD != '' }}
-          tags: ${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          # On a pull request ref_name is "<number>/merge", which is not a valid
+          # tag (the image is built, not pushed, there): tag it pr-<number>.
+          tags: ${{ env.IMAGE_NAME }}:${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
 
@@ -119,7 +121,8 @@ jobs:
           context: ./docker
           file: ./docker/Dockerfile_ubuntu
           push: ${{ github.event_name != 'pull_request' && env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_PASSWORD != '' }}
-          tags: ${{ env.IMAGE_NAME }}:ubuntu-${{ github.ref_name }}
+          # pr-<number> on a pull request, as in the job above
+          tags: ${{ env.IMAGE_NAME }}:ubuntu-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
 
