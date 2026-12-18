@@ -524,6 +524,15 @@ music_dict = {
     # parameters for Initial_profile == 13 or 131
     'string_source_sigma_x': 0.5,  # the transverse size of the hotspot [fm]
     'string_source_sigma_eta': 0.5,  # the smearning size of the hotspot in eta
+    # The two keys below changed meaning in MUSIC, so a parameter set fitted
+    # with an older MUSIC has to be converted or checked before it is used:
+    #  stringTransverseShiftFrac f: at this chain's MUSIC the string sits at
+    #    x_c + f (0.5 - etaFrac) (x_l - x_r), at most 2 fm from x_c; before
+    #    upstream ed1c446 (2026-05-08; e.g. upstream main at 84734ad) it was
+    #    x_c + f (0.5 - etaFrac) (x_l - x_r)/2, so a set made there with f
+    #    needs f/2 here.
+    #  stringPreEqFlowFactor a: the flow rapidity is a r/sigma_x since
+    #    upstream a3572dd (84734ad has it), a r before.
     'stringTransverseShiftFrac':
         0.0,  # control the shift of transverse coord as a function of eta for string
     'stringPreEqFlowFactor': 0.0,  # pre-Eq. flow factor
