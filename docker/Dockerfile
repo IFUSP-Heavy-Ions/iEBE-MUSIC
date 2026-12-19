@@ -203,13 +203,17 @@ ENV HOME /opt/
 #              (gp_logit_hadron_blend); free_streaming_dict['model'] =
 #              'local_velocity' with fs_alpha of IFUSP-Heavy-Ions/local_v_fs
 #              e285a19, off by default: the free streaming is unchanged)
+#   e7ef203 = "Pin iSS 70668cd: optionally count the samplings from the equilibrium pion yield"
+#             (iss_dict['sampling_count_from_equilibrium_yield'], default 0:
+#              every run unchanged, iSS output bit-identical to 0926acb; OSG
+#              submit files can keep jobs off a site and carry a priority)
 RUN cd ${HOME} && \
     mkdir iEBE-MUSIC && cd iEBE-MUSIC && \
     git init -q . && \
     git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git && \
-    git fetch -q --depth=1 origin 22781ca6a792363ac9aaf1dbc172ccd5d4131830 && \
+    git fetch -q --depth=1 origin e7ef2039b428a07d87971032d0e0d9df8693f1e6 && \
     git checkout -q FETCH_HEAD && \
-    test "$(git rev-parse HEAD)" = "22781ca6a792363ac9aaf1dbc172ccd5d4131830" && \
+    test "$(git rev-parse HEAD)" = "e7ef2039b428a07d87971032d0e0d9df8693f1e6" && \
     cd codes && \
     bash get_code_packages.sh && \
     ./compile_code_packages.sh && \
