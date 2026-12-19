@@ -210,6 +210,22 @@ def exclude_hosts_clause(hosts):
     return "".join(' && (TARGET.Machine =!= "%s")' % h for h in names)
 
 
+def exclude_sites_clause(sites):
+    """Requirements clause keeping jobs off whole sites.
+
+    sites: comma-separated GLIDEIN_ResourceName values (the job's
+    MachineAttrGLIDEIN_ResourceName0, e.g. ORU-Titan-CE2).  For a site whose
+    nodes all misbehave (docs/osg_operations.md); a single node is taken out
+    with exclude_hosts.
+    """
+    names = [h.strip() for h in sites.split(",") if h.strip()]
+    for h in names:
+        if not all(c.isalnum() or c in ".-_" for c in h):
+            raise ValueError("not a site name: %r" % h)
+    return "".join(' && (TARGET.GLIDEIN_ResourceName =!= "%s")' % h
+                   for h in names)
+
+
 def build_transfer_output_tarball_name():
     """Return the single per-job tarball name transferred from each OSG worker.
 
@@ -283,7 +299,8 @@ container_image = {1}
 # 3977465 SMASH too; before it, images need x86_64-v3, see AGENTS.md).
 Requirements = TARGET.HasSingularity && StringListIMember("stash", HasFileTransferPluginMethods) && (TARGET.Microarch =!= "x86_64-v1"){2}
 """.format(jobName, singularity_image_url,
-           exclude_hosts_clause(para_dict_.get("exclude_hosts", ""))))
+           exclude_hosts_clause(para_dict_.get("exclude_hosts", ""))
+           + exclude_sites_clause(para_dict_.get("exclude_sites", ""))))
 
     input_files = [para_dict_['param_file']]
     input_files += detect_eos_files(para_dict_['param_file'])
@@ -357,10 +374,13 @@ request_cpus = {0:d}
 request_memory = {1:d} GB
 request_disk = {5:d} GB
 
-# Queue one job with the above specifications.
+{6}# Queue one job with the above specifications.
 queue {2:d}""".format(para_dict_["n_threads"], para_dict_["memory_per_job"],
                       para_dict_["n_jobs"], transfer_output, home_log_dir,
-                      para_dict_["disk_per_job"]))
+                      para_dict_["disk_per_job"],
+                      "priority = {:d}\n\n".format(
+                          int(para_dict_.get("priority", 0)))
+                      if int(para_dict_.get("priority", 0)) else ""))
     script.close()
 
 
@@ -709,6 +729,15 @@ if __name__ == "__main__":
                         type=str, default='',
                         help='comma-separated worker nodes (Machine names) '
                         'that must not run these jobs')
+    parser.add_argument('-exclude_sites', '--exclude_sites', metavar='',
+                        type=str, default='',
+                        help='comma-separated sites (GLIDEIN_ResourceName) '
+                        'that must not run these jobs')
+    parser.add_argument('-priority', '--priority', metavar='', type=int,
+                        default=0,
+                        help='job priority among the owner\'s own jobs; 100 '
+                        'for tests and repairs, so that they do not wait '
+                        'behind a queued tranche (0: no priority line)')
     parser.add_argument('-event_list', '--event_list', metavar='', type=str,
                         default='',
                         help='importance sampling: CSV of selected events '

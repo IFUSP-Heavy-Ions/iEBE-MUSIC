@@ -93,6 +93,11 @@ def main():
     ap.add_argument("--exclude-hosts", default="",
                     help="comma-separated worker nodes (Machine names) kept "
                          "out of the jobs' Requirements")
+    ap.add_argument("--exclude-sites", default="",
+                    help="comma-separated sites (GLIDEIN_ResourceName) kept "
+                         "out of the jobs' Requirements")
+    ap.add_argument("--priority", type=int, default=0,
+                    help="job priority; 100 for tests and repairs")
     ap.add_argument("--chunk", type=int, default=50, help="design points per submission chunk")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -160,6 +165,10 @@ def main():
                 cmd += ["-event_list", os.path.abspath(event_list)]
             if args.exclude_hosts:
                 cmd += ["-exclude_hosts", args.exclude_hosts]
+            if args.exclude_sites:
+                cmd += ["-exclude_sites", args.exclude_sites]
+            if args.priority:
+                cmd += ["-priority", str(args.priority)]
             r = subprocess.run(cmd, cwd=odir, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL)
             if r.returncode != 0:

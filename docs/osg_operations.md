@@ -264,3 +264,18 @@ kept with its record, e.g. `campaigns/zr96-c2/operations/`.
   `--exclude-hosts` (`stage_campaign.py`). To list what a node ran, grep the job logs,
   `grep -l "SlotName:.*<node>" ~/log/job.<cluster>.*.log`: `condor_history` had already
   dropped the two-day-old jobs.
+- **A site can be slow and kill processes; that looks like a memory problem and is not.**
+  On 2026-12-19 three of 300 calibration jobs went on hold from nodes `c040` and
+  `c057.orca.oru.edu` (site `ORU-Titan-CE2`): the driver or iSS was `Killed` (exit 137, or
+  exit 1 after the driver read a truncated particle file) while condor's sampled
+  MemoryUsage was 144-411 MB of a 4 GB request, and the events before the kill had taken
+  up to 50 times the usual time (5011 s of hydro where the same row takes 108 s). The
+  same jobs ran elsewhere in 17-34 min with 0.3 GB. Before raising `RequestMemory` on such
+  a hold, look at where the job ran (`grep alias= ~/log/job.<cluster>.<proc>.log`) and at
+  the time stamps in its output. A hold placed on a job running there (`condor_hold`) took
+  40 min to register, after the `condor_release` that followed it, so release such a job
+  only once `JobStatus` is 5. To keep jobs off a site, `-exclude_sites <name>` (generator)
+  or `--exclude-sites` (`stage_campaign.py`) adds
+  `&& (TARGET.GLIDEIN_ResourceName =!= "<name>")`; the name is the job's
+  `MachineAttrGLIDEIN_ResourceName0`. `-priority 100` / `--priority 100` writes the
+  priority line of a test or repair job.
