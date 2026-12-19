@@ -186,7 +186,8 @@ tables through `visc_dict` gives the same file from the minimal image as built
 as from `min_1c91d31` with the fixed MUSIC binary and the new chain files
 mounted over it, and from each of the three `.sif` files run with singularity.
 The images of framework `22781ca` (MUSIC `b78d2ec`, eta/s with a hadron-gas
-branch, optional local-velocity free streaming; built 2026-12-17) are
+branch, optional local-velocity free streaming; built 2026-12-17,
+published on OSDF 2026-12-19 under `/ospool/ap40/data/matthew.luzum/`) are
 `iebe-music_full_22781ca_68213d3e.sif`, md5
 `68213d3ec389061844393a34fb8ec117`, 778,067,968 bytes;
 `iebe-music_slim_22781ca_a6143f0b.sif`, md5
