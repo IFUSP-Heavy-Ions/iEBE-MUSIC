@@ -277,5 +277,9 @@ kept with its record, e.g. `campaigns/zr96-c2/operations/`.
   only once `JobStatus` is 5. To keep jobs off a site, `-exclude_sites <name>` (generator)
   or `--exclude-sites` (`stage_campaign.py`) adds
   `&& (TARGET.GLIDEIN_ResourceName =!= "<name>")`; the name is the job's
-  `MachineAttrGLIDEIN_ResourceName0`. `-priority 100` / `--priority 100` writes the
-  priority line of a test or repair job.
+  `MachineAttrGLIDEIN_ResourceName0`. A site can advertise several such names: the
+  same `orca.oru.edu` nodes also appear as `ORU-Titan-CE1` (483 slots against 53 that
+  day), so list them all (`--exclude-sites ORU-Titan-CE1,ORU-Titan-CE2`). With only
+  `CE2` excluded, 513 of 15,000 rehearsal jobs ran there through `CE1`: none held, mean
+  wall time 0.72 h against 0.35 h, and the last four jobs of the run were all there.
+  `-priority 100` / `--priority 100` writes the priority line of a test or repair job.
