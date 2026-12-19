@@ -797,6 +797,16 @@ iss_dict = {
     'number_of_repeated_sampling': 10,  # number of repeaded sampling
     'number_of_particles_needed': 100000,  # number of hadrons to sample
     'maximum_sampling_events': 10000,
+    # The number of samplings of an event is number_of_particles_needed over
+    # six times dN/dy of thermal pi+ (never above maximum_sampling_events).
+    # 0: that yield includes delta f, as the sampler draws it (every campaign
+    # so far).  1: the equilibrium yield.  The linear bulk delta f can remove
+    # most thermal pions when zeta/s is large at T_freeze (the hadrons are
+    # then mostly heavy resonances), and with 0 such an event is sampled many
+    # times more than asked for: 13 times in a central Pb-Pb event with 23
+    # thermal pi+ of 3240 hadrons per unit rapidity, 6.5 GB of memory instead
+    # of 0.6.  Only the count changes; one sampling is the same either way.
+    'sampling_count_from_equilibrium_yield': 0,
     'sample_y_minus_eta_s_range': 4,  # y_minus_eta_s will be sampled
     'sample_pT_up_to': -1,  # Up to this value will pT be sampled; 
     # if<0 then use the largest value in the pT table.

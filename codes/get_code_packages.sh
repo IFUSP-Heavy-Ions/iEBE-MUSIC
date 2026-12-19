@@ -144,11 +144,20 @@ clone_repo_at_commit \
 # iss_dict['particle_list'] (21: PDG2021+), and its decayer goes through every
 # channel of the table (before 67f4a4f mothers that drew a four-body channel,
 # or one marked closed, vanished: ~2% of the final pions).
+# 70668cd = 0926acb + iss_dict['sampling_count_from_equilibrium_yield']: with 1
+# the number of samplings of an event is counted from the equilibrium pi+
+# yield instead of the yield with delta f (a large bulk delta f can remove
+# most thermal pions, and the event was then sampled up to the cap).  With 0,
+# the default, the output is bit-identical to 0926acb.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/iSS.git \
   iSS_code \
-  0926acbb74bceb9cf07bb4ba4894d600489b29ba \
+  70668cd0bdc7f541dc986bf0c803c845a94ed8f2 \
   QGP-USP
+if ! grep -q "sampling_count_from_equilibrium_yield" iSS_code/src/FSSW.cpp; then
+  echo "ERROR: iSS_code does not carry sampling_count_from_equilibrium_yield" >&2
+  exit 1
+fi
 if ! grep -q "deltaf_model_" iSS_code/src/FSSW.cpp; then
   echo "ERROR: iSS_code does not carry the PTB delta f" >&2
   exit 1
