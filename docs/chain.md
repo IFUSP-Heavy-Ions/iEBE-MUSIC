@@ -205,6 +205,22 @@ the same `qn` file, dataset for dataset, as `min_8f7d734` with MUSIC `b78d2ec`
 and the chain files of `22781ca` mounted over it (all three points in the
 minimal image, the 30 % event in the other two), and so does each of the three
 `.sif` files run with singularity (30 % event).
+The images of framework `e7ef203` (iSS `70668cd`:
+`iss_dict['sampling_count_from_equilibrium_yield']`, default 0; the submit-file
+options `-exclude_sites` and `-priority`; built and published on OSDF
+2026-12-19) are `iebe-music_full_e7ef203_ddc18890.sif`, md5
+`ddc18890b669b492b9eb5593f8b90be7`, 778,084,352 bytes;
+`iebe-music_slim_e7ef203_9e3a5c31.sif`, md5
+`9e3a5c3171aa590f41ff1ed19da760a3`, 563,793,920 bytes; and
+`iebe-music_min_e7ef203_dd106c7a.sif`, md5
+`dd106c7a1432c07dfb7e56572972b91f`, 210,579,456 bytes. iSS.e is new and
+MUSIChydro differs only in its build id and the framework commit it prints.
+With the option off results are those of `22781ca`: the 30 % event above gives
+the same `qn` file, dataset for dataset, from each image and each `.sif`. With
+the option on, a 0.05 % event whose thermal pions the bulk delta f nearly
+removes is sampled 75 times instead of 1000 (0.6 GB instead of 6.5), and each
+image and `.sif` gives the same file as the `22781ca` minimal image with the
+new iSS.e mounted over it.
 
 ## 4. How a run is made
 
