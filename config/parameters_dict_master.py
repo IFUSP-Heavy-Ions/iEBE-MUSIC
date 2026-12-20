@@ -246,6 +246,15 @@ trento_dict = {
     # False writes nothing, so earlier TRENTo builds keep working.
     'fluctuation-quantile': False,
     'nucleon-width': 0.5,  # nucleon width
+    # Gaussian width [fm] of the nucleon-nucleon collision profile (TRENTo
+    # --collision-width, IFUSP fork after 23f7e4a): a pair collides with
+    # P = 1 - exp(-sigma_gg exp(-d^2/4w_c^2)/(4 pi w_c^2)), sigma_gg fitted to
+    # `cross-section`, whatever `nucleon-width` is.  The nucleus-nucleus cross
+    # section, the participants and b-max then depend on this width only, and
+    # `nucleon-width` is the width over which a participant deposits.  None:
+    # nothing is written and the collision profile has the nucleon width, as
+    # before the option existed (earlier TRENTo builds keep working).
+    'collision-width': None,
     'cross-section': 6.4,  # inelastic nucleon-nucleon cross-section
     'normalization': 1,  # normalization
     'b-min': 0,  # minimum b
@@ -1419,6 +1428,9 @@ def output_parameters_to_files(workfolder="."):
                     if not value:
                         continue
                     value = "true"
+                if key_name == "collision-width" and value is None:
+                    # absent from the file unless it is set
+                    continue
 
                 if isinstance(value, list):
                     for v in value:

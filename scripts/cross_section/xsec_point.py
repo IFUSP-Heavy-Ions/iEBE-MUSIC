@@ -9,6 +9,9 @@ of probability
 
     P_pair(d) = 1 - exp(-sigma_gg T_pp(d)),   T_pp(d) = exp(-d^2/4w^2) / (4 pi w^2).
 
+Here w is the width of the collision profile: trento_dict['collision-width'] when
+the point has one, the nucleon width otherwise.
+
 For two fixed, oriented nuclei the probability that a draw at impact-parameter
 vector b collides is therefore known exactly,
 
@@ -69,6 +72,12 @@ CENTRALITIES = (40, 50, 60, 70, 80)
 EDGE_TOLERANCE = 1e-5
 EDGE_DECAY_FM = 2.0
 SOURCE_SHA256 = hashlib.sha256(open(__file__, 'rb').read()).hexdigest()
+
+
+def collision_width(td):
+    """Width of the nucleon-nucleon collision profile of a trento_dict."""
+    w = td.get('collision-width')
+    return float(td['nucleon-width'] if w is None else w)
 
 
 def sigma_gg(sigma_nn, w):
@@ -176,6 +185,8 @@ def run_trento(td, target_hdf, projectile_hdf, b_min, b_max, n_events, seed,
     keys = dict(td)
     keys.pop('type', None)
     keys.pop('output', None)  # no per-event files
+    if keys.get('collision-width') is None:
+        keys.pop('collision-width', None)  # None: not written (as the master)
     keys.update({
         'projectile': [target_hdf, projectile_hdf],
         'number-events': int(n_events),
@@ -199,7 +210,15 @@ def run_trento(td, target_hdf, projectile_hdf, b_min, b_max, n_events, seed,
             l[:1].isdigit()]
     rows = [r for r in rows if r and r[0].isdigit()]
     hits = np.array([(float(r[1]), float(r[3])) for r in rows]).reshape(-1, 2)
-    with open(os.path.join(xdg, 'trento', 'cross_section.cache')) as f:
+    # TRENTo caches the sigma_gg it fitted, except with --collision-width,
+    # where it fits on the spot and writes nothing.
+    cache = os.path.join(xdg, 'trento', 'cross_section.cache')
+    if td.get('collision-width') is not None:
+        if os.path.exists(cache):
+            raise RuntimeError('TRENTo ignored collision-width: it fitted the '
+                               'cross section at the nucleon width')
+        return hits, None
+    with open(cache) as f:
         cached_sgg = float(f.read().split()[4])
     return hits, cached_sgg
 
@@ -250,7 +269,8 @@ def compute(param_file, label, out_path, scratch, settings=None, log=print):
     t_start = time.time()
     dp = load_point(param_file)
     td = dp.trento_dict
-    w = float(td['nucleon-width'])
+    # width of the collision profile: the point's own, or the nucleon width
+    w = collision_width(td)
     sigma_nn = float(td['cross-section'])
     b_max = float(td['b-max'])
     sgg = sigma_gg(sigma_nn, w)
@@ -339,7 +359,11 @@ def compute(param_file, label, out_path, scratch, settings=None, log=print):
         w_inner**2 * h_in * (1 - h_in / s['n_trento_inner']) +
         w_tail**2 * h_tail * (1 - h_tail / s['n_trento_tail']))
     diag = tail_diagnostics(inner, tail, w_inner, w_tail, sigma_inel)
-    if abs(sgg_t1 / sgg - 1) > 1e-6 or sgg_t2 != sgg_t1:
+    if sgg_t1 is None:
+        # no cache to compare with (collision-width); the brute-force cross
+        # section below is the check on TRENTo's fit
+        sgg_t1 = float('nan')
+    elif abs(sgg_t1 / sgg - 1) > 1e-6 or sgg_t2 != sgg_t1:
         raise RuntimeError(f'{label}: sigma_gg {sgg} vs TRENTo {sgg_t1}')
 
     attrs = {
@@ -347,7 +371,10 @@ def compute(param_file, label, out_path, scratch, settings=None, log=print):
         'param_file': os.path.abspath(param_file),
         'A': int(dp.isobars_conf_dict_target['isobar_samples']
                  ['number_nucleons']['value']),
-        'nucleon_width': w,
+        # the width over which a participant deposits, and the width of the
+        # collision profile (equal unless the point has a collision-width)
+        'nucleon_width': float(td['nucleon-width']),
+        'collision_width': w,
         'sigma_nn_fm2': sigma_nn,
         'sigma_gg_fm2': sgg,
         'sigma_gg_trento_cache_fm2': sgg_t1,

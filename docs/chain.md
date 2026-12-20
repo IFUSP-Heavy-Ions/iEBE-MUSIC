@@ -312,6 +312,27 @@ is 1.8-2.0 times faster. MUSIC stops when a freeze-out surface cell has
 u^τ above `freezeout_max_utau` (500); the driver records the largest surface
 u^τ and marks the event `hydro_failed` above the same value.
 
+### Collision width (`trento_dict['collision-width']`)
+
+TRENTo's nucleon width does two jobs: it is the width of the probability that
+two nucleons collide, P(d) = 1 − exp(−σ_gg exp(−d²/4w²)/(4πw²)), and the width
+of the Gaussian a participant deposits with. `trento_dict['collision-width']`
+(a design column of the same name in `MakeDictionaries.py`, or a value fixed in
+the template) gives the collision profile its own width w_c. The participants,
+the nucleus-nucleus cross section and `b-max` then depend on w_c and not on
+`nucleon-width`, which keeps the grid-step rule and is only what is deposited.
+`scripts/cross_section` uses the same width. `None`, the default, writes
+nothing and the nucleon width does both, as before.
+
+It needs a TRENTo with `--collision-width` (the fork's commit after `23f7e4a`:
+**not the pin of the table above yet**, so not in any published image). Why:
+pp elastic scattering fixes the profile. With σ_inel = 70 mb TRENTo's form
+gives σ_el/σ_inel = 0.40 and a slope B = 16.5 GeV⁻² at w = 0.5 fm, 0.25 and 21
+at 0.6 fm, 0.08 and 53 at 1.0 fm, against 0.34-0.39 and 19.9-20.4 GeV⁻²
+measured by TOTEM at 7-13 TeV, while the Pb-Pb inelastic cross section
+(ALICE, 5.02 TeV: 7.67 ± 0.25 b, arXiv:2204.10148) moves by 2.8 b per fm of
+this width.
+
 ### Free streaming (`free_streaming_dict`)
 
 `'model': 'conformal'` (default) is Duke's `freestream`: massless particles at

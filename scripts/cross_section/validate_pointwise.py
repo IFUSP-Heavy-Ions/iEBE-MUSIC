@@ -27,7 +27,7 @@ def main():
     n_orient = 8
     dp = xp.load_point(param_file)
     td = dp.trento_dict
-    w = float(td['nucleon-width'])
+    w = xp.collision_width(td)
     b_max = float(td['b-max'])
     sgg = xp.sigma_gg(float(td['cross-section']), w)
     tgt_hdf, tgt = xp.build_pool(dp.isobars_conf_dict_target, n_conf,

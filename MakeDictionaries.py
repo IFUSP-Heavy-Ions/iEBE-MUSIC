@@ -27,6 +27,13 @@ Design-matrix columns (csv.DictReader; every one is required unless noted):
                        A `fluctuation` column (k itself) is still accepted and
                        used only when `sigma_k` is absent.
     nucleon-width      w [fm]
+    collision-width    optional; Gaussian width [fm] of the nucleon-nucleon
+                       collision profile (trento_dict['collision-width']).
+                       With it, or with the key set in the template, the
+                       nucleus-nucleus cross section and b-max follow this
+                       width, and nucleon-width is only the width over which
+                       a participant deposits (it still sets the grid step).
+                       Without either, nucleon-width does both.
     normalization      optional; TRENTo energy-deposition normalization, defaults
                        to the template's 5.73
     reduced-thickness  TRENTo reduced thickness
@@ -575,7 +582,8 @@ SIGMA_NN_REF = 4.23
 
 
 def bmax_from_design(row: dict[str, str],
-                     sigma_nn: float = SIGMA_NN_REF) -> float:
+                     sigma_nn: float = SIGMA_NN_REF,
+                     collision_width: float | None = None) -> float:
     """Compute the TRENTo maximum impact parameter from the design-point values.
 
     This follows the exact design expression:
@@ -591,7 +599,9 @@ def bmax_from_design(row: dict[str, str],
     below b_max fell from 0.79-0.92 to 0.75-0.90, and the term (+0.31 fm)
     restores it.
 
-    where R is WS_radius, a is WS_diffusiveness, and w is nucleon-width. Note the
+    where R is WS_radius, a is WS_diffusiveness, and w is the width of the
+    nucleon-nucleon collision profile: `collision_width` when the point has one
+    (trento_dict['collision-width']), nucleon-width otherwise. Note the
     deformation coefficient is 7/(4*pi) = 0.557, not 7*pi/4 = 5.50: the harmonic
     mean-square of the deformation enters the radius squared, so the coefficient has
     to be much less than one. 7*pi/4 (which an earlier draft of this docstring
@@ -609,7 +619,8 @@ def bmax_from_design(row: dict[str, str],
     """
     R = float(row["WS_radius"])
     a = float(row["WS_diffusiveness"])
-    w = float(row["nucleon-width"])
+    w = (float(row["nucleon-width"])
+         if collision_width is None else float(collision_width))
     beta_2 = float(row["beta_2"]) + 2.0*f_sigma(row, "sigma_plane")
     beta_3 = float(row["beta_3"]) + 2.0*f_sigma(row, "sigma_beta_3")
 
@@ -690,8 +701,17 @@ def update_template_values(config: dict, row: dict[str, str],
     # its own (constant) column.
     if str(row.get("cross-section", "")).strip():
         trento["cross-section"] = float(row["cross-section"])
+    # A collision profile of its own: from the design column, or the value the
+    # template fixes for every point.
+    if str(row.get("collision-width", "")).strip():
+        trento["collision-width"] = float(row["collision-width"])
+    collision_width = trento.get("collision-width")
+    if collision_width is not None and float(collision_width) <= 0.0:
+        raise ValueError(
+            f"collision-width must be positive, got {collision_width}")
     trento["b-max"] = bmax_from_design(
-        row, float(trento.get("cross-section", SIGMA_NN_REF)))
+        row, float(trento.get("cross-section", SIGMA_NN_REF)),
+        collision_width)
 
     if "eta" not in viscosity_models:
         music["shear_viscosity_3_eta_over_s_T_kink_in_GeV"] = float(
