@@ -26,6 +26,10 @@ The spec:
      "blocks": [
         {"name": "lattice", "every": 5, "offset": 4,
          "set": {"eos_z1": 0.0, "eos_z2": 0.0}}
+     ],
+     "derived": [
+        {"name": "normalization", "scale": "norm_factor",
+         "constant": 2.9, "terms": {"tau": -0.05, "eos_z1": -0.06}}
      ]}
 
 axes    one design column each.  uniform and loguniform need low < high;
@@ -54,8 +58,19 @@ blocks  optional.  Rows number offset+1, offset+1+every, ... (1-based) are
         order, so the block is spread over its free axes in every prefix.  The
         remaining rows ("main") are a maximin-ordered hypercube in all axes.
         The block of each row is recorded in the column `design_block`.
+derived optional.  Columns computed from the others and written after them:
+        value = exp(constant + sum_k terms[k]*row[k]), times row[scale] if
+        "scale" names a column.  It is for a parameter whose useful range
+        moves with the others, like the normalisation, which has to follow
+        what the rest of the row does to the yield: the axis of the design
+        is then the factor on a prediction (`scale`, say log-uniform
+        0.6-1.4) instead of the parameter over the union of all the ranges.
+        The prediction is part of the spec, so the column can be recomputed
+        from the others; an emulator can take either the factor or the
+        column as its input.
 
-Extra columns `label` and `design_block` are ignored by MakeDictionaries.py.
+Extra columns (`label`, `design_block`, the factor of a derived column) are
+ignored by MakeDictionaries.py.
 With --validation M a second, independent hypercube (seed + 1, no blocks) is
 written to --validation-out.  A record of the run (spec digest, seed, prefix
 separations) goes to <out>.json.
@@ -132,6 +147,26 @@ def load_spec(path):
             if not kept >= 0.01:
                 raise ValueError("group %s: the radius keeps less than 1 %% "
                                  "of the prior" % g["name"])
+    derived = spec.get("derived") or []
+    for d in derived:
+        nm = d.get("name")
+        if not nm or nm in names or nm in fixed or nm in (
+                "label", "design_block"):
+            raise ValueError("a derived column needs a name that no other "
+                             "column has (%r)" % (nm,))
+        if [e.get("name") for e in derived].count(nm) > 1:
+            raise ValueError("derived column %s is defined twice" % nm)
+        used = list(d.get("terms") or {}) + (
+            [d["scale"]] if d.get("scale") else [])
+        unknown = [k for k in used if k not in names and k not in fixed]
+        if not used or unknown:
+            raise ValueError("derived column %s: 'terms' and 'scale' must "
+                             "name axes or fixed columns%s" %
+                             (nm, " (unknown: %s)" % ", ".join(unknown)
+                              if unknown else ""))
+        float(d.get("constant", 0.0))
+        for k, v in (d.get("terms") or {}).items():
+            float(v)
     blocks = spec.get("blocks") or []
     seen = {}
     for b in blocks:
@@ -233,6 +268,14 @@ def block_of_rows(n, blocks):
     return out
 
 
+def derived_value(d, row):
+    """exp(constant + sum_k terms[k] row[k]), times row[scale] if given."""
+    v = math.exp(float(d.get("constant", 0.0))
+                 + sum(float(c)*float(row[k])
+                       for k, c in (d.get("terms") or {}).items()))
+    return v*float(row[d["scale"]]) if d.get("scale") else v
+
+
 def fmt(v):
     if isinstance(v, (bool, str)):
         return v
@@ -290,6 +333,8 @@ def build(spec, n, seed, order=True, blocks=True, select=True):
         row.update({k: v[used[name]] for k, v in values[name].items()})
         if name != "main":
             row.update(by_name[name]["set"])
+        for d in spec.get("derived") or []:
+            row[d["name"]] = derived_value(d, row)
         used[name] += 1
         rows.append(row)
     return unit, rows, which
@@ -297,7 +342,8 @@ def build(spec, n, seed, order=True, blocks=True, select=True):
 
 def write(path, spec, rows):
     names = (["label", "design_block"] + list(spec.get("fixed") or {})
-             + [a["name"] for a in spec["axes"]])
+             + [a["name"] for a in spec["axes"]]
+             + [d["name"] for d in spec.get("derived") or []])
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(names)
@@ -392,6 +438,12 @@ def main():
               ((name,) + tuple(g["abs_z_median_95_max"])))
         for s, m, d in g["prefix_separation_z"]:
             print("  first %5d rows: %5d points, %.4f" % (s, m, d))
+    for d in spec.get("derived") or []:
+        v = np.array([float(row[d["name"]]) for row in rows])
+        record.setdefault("derived", {})[d["name"]] = [
+            float(x) for x in np.percentile(v, [0, 1, 50, 99, 100])]
+        print("derived %s: min %.4g, 1 %% %.4g, median %.4g, 99 %% %.4g, "
+              "max %.4g" % ((d["name"],) + tuple(record["derived"][d["name"]])))
     if a.validation:
         _, vrows, _ = build(spec, a.validation, a.seed + 1, blocks=False,
                             select=False)
