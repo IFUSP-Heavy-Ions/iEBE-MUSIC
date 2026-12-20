@@ -207,13 +207,18 @@ ENV HOME /opt/
 #             (iss_dict['sampling_count_from_equilibrium_yield'], default 0:
 #              every run unchanged, iSS output bit-identical to 0926acb; OSG
 #              submit files can keep jobs off a site and carry a priority)
+#   23422d5 = "Pin TRENTo 00f6c54: a collision profile with a width of its own"
+#             (trento_dict['collision-width'], default None: nothing is
+#              written and every run is unchanged, TRENTo output identical
+#              to 23f7e4a's byte for byte; cross sections and b-max follow
+#              the collision width when a point has one)
 RUN cd ${HOME} && \
     mkdir iEBE-MUSIC && cd iEBE-MUSIC && \
     git init -q . && \
     git remote add origin https://github.com/IFUSP-Heavy-Ions/iEBE-MUSIC.git && \
-    git fetch -q --depth=1 origin e7ef2039b428a07d87971032d0e0d9df8693f1e6 && \
+    git fetch -q --depth=1 origin 23422d52c8cda3bffe1a8823e7d45a19d4ad456b && \
     git checkout -q FETCH_HEAD && \
-    test "$(git rev-parse HEAD)" = "e7ef2039b428a07d87971032d0e0d9df8693f1e6" && \
+    test "$(git rev-parse HEAD)" = "23422d52c8cda3bffe1a8823e7d45a19d4ad456b" && \
     cd codes && \
     bash get_code_packages.sh && \
     ./compile_code_packages.sh && \
