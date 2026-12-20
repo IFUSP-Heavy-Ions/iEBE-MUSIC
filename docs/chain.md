@@ -221,6 +221,20 @@ the option on, a 0.05 % event whose thermal pions the bulk delta f nearly
 removes is sampled 75 times instead of 1000 (0.6 GB instead of 6.5), and each
 image and `.sif` gives the same file as the `22781ca` minimal image with the
 new iSS.e mounted over it.
+The images of framework `23422d5` (TRENTo `00f6c54`:
+`trento_dict['collision-width']`, unset by default; built and published on OSDF
+2026-12-20) are `iebe-music_full_23422d5_305ac0aa.sif`, md5
+`305ac0aa7d796345003c75e5fb3ace19`, 778,092,544 bytes;
+`iebe-music_slim_23422d5_886dc686.sif`, md5
+`886dc6861160e3ccbf4fc498cc9f2070`, 563,802,112 bytes; and
+`iebe-music_min_23422d5_d22e4c2a.sif`, md5
+`d22e4c2a3dee5ba6091ef86fbd89a2d3`, 210,587,648 bytes. The trento binary is
+new, iSS.e and the toolkit are those of `e7ef203`, and MUSIChydro differs only
+in its build id and the framework commit it prints. With the key unset results
+are those of `e7ef203`, and with a collision width of 0.55 fm they are those of
+the `e7ef203` minimal image with the new trento and master mounted over it: a
+2.9 % Pb-Pb event gives the same `qn` file, dataset for dataset, from each
+image and each `.sif` in both cases.
 
 ## 4. How a run is made
 
