@@ -51,7 +51,7 @@ Three layers, all immutable by construction:
 | directory | repository | pin | what the fork adds |
 |---|---|---|---|
 | `isobar_sampler_code` | `github.com/mluzum/Isobar-Sampler` (`QGP-USP`) | `b5eab93` | deterministic seeds, faster sampler, fluctuating deformation, many events per call, on top of `Public_Release` `bc586de` |
-| `trento_code` | `github.com/IFUSP-Heavy-Ions/trento` (`QGP-USP`) | `23f7e4a` | nucleon-configuration interface, event-id mode, quantile nucleon weights (`--fluctuation-quantile`, off by default), on top of Duke-QCD `10960b2` |
+| `trento_code` | `github.com/IFUSP-Heavy-Ions/trento` (`QGP-USP`) | `00f6c54` | nucleon-configuration interface, event-id mode, quantile nucleon weights (`--fluctuation-quantile`, off by default), a collision profile with its own width (`--collision-width`, off by default), on top of Duke-QCD `10960b2` |
 | `MUSIC_code` | `github.com/IFUSP-Heavy-Ions/MUSIC` (`QGP-USP`) | `b78d2ec` (= `8e04ace` + the readers of the viscosity files of options 23 + the cells frozen out at τ₀ at their full weight + `shear_relax_time_max` and η/s of a file used as given; see "Viscosities from a model or a table" and "Cells frozen out at the initial time") | the tabulated EoS 24 of luizafperin/MUSIC (read from `EOS_table_file` or the EOS-gp layout), the bulk relaxation time with \|1/3 − c_s²\|, a stop on unphysical surface u^τ (`freezeout_max_utau`), on top of upstream `gpu` `7fbf23c` (the pin is a merge whose tree is that of commit `96ce213`, the head of the former branch `gpu-port`; up to `26a2d40` the base was upstream `XSCAPE` `cfcc264`) |
 | `iSS_code` | `github.com/IFUSP-Heavy-Ions/iSS` (`QGP-USP`) | `70668cd` | PTB delta f, the RTA delta f with τ_R ∝ E^γ (upstream branch `newRTA`), the hadron-list selector (`particle_list`, PDG2021+), a decayer that goes through every channel of the table and the option to count an event's samplings from the equilibrium pion yield (`sampling_count_from_equilibrium_yield`), on top of upstream `XSCAPE` `d242555` |
 | `hadronic_afterburner_toolkit_code` | `github.com/IFUSP-Heavy-Ions/hadronic_afterburner_toolkit` (`QGP-USP`) | `d00b6c9` | boost-invariant dN/dy, on top of upstream `2326ba2` |
@@ -324,8 +324,9 @@ the nucleus-nucleus cross section and `b-max` then depend on w_c and not on
 `scripts/cross_section` uses the same width. `None`, the default, writes
 nothing and the nucleon width does both, as before.
 
-It needs a TRENTo with `--collision-width` (the fork's commit after `23f7e4a`:
-**not the pin of the table above yet**, so not in any published image). Why:
+It needs a TRENTo with `--collision-width` (the fork's `00f6c54`, the pin since
+2026-12-20; the images of framework `e7ef203` and earlier do not have it).
+With the key unset TRENTo's output is that of `23f7e4a`, byte for byte. Why:
 pp elastic scattering fixes the profile. With σ_inel = 70 mb TRENTo's form
 gives σ_el/σ_inel = 0.40 and a slope B = 16.5 GeV⁻² at w = 0.5 fm, 0.25 and 21
 at 0.6 fm, 0.08 and 53 at 1.0 fm, against 0.34-0.39 and 19.9-20.4 GeV⁻²

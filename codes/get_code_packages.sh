@@ -57,12 +57,14 @@ clone_repo_at_commit \
 # (4837013, previously fetched from jppicchetti/trento_sync); the pin adds
 # --first-event-id, a batch mode that reproduces single-event runs exactly,
 # and --fluctuation-quantile (trento_dict['fluctuation-quantile']), nucleon
-# weights that stay common between runs with different fluctuation parameters.
-# Without that option events are identical to 54aa461's.
+# weights that stay common between runs with different fluctuation parameters,
+# and --collision-width (trento_dict['collision-width']), a nucleon-nucleon
+# collision profile with a width of its own.  Without those options events
+# are identical to 54aa461's.
 clone_repo_at_commit \
   https://github.com/IFUSP-Heavy-Ions/trento.git \
   trento_code \
-  23f7e4ac4d9f448e91b0e758d2c0e045475a06bd \
+  00f6c542064534eff52ad07b75d2df58d94d5952 \
   QGP-USP
 
 # download 3DMCGlauber

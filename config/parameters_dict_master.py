@@ -247,7 +247,7 @@ trento_dict = {
     'fluctuation-quantile': False,
     'nucleon-width': 0.5,  # nucleon width
     # Gaussian width [fm] of the nucleon-nucleon collision profile (TRENTo
-    # --collision-width, IFUSP fork after 23f7e4a): a pair collides with
+    # --collision-width, IFUSP fork 00f6c54 or later): a pair collides with
     # P = 1 - exp(-sigma_gg exp(-d^2/4w_c^2)/(4 pi w_c^2)), sigma_gg fitted to
     # `cross-section`, whatever `nucleon-width` is.  The nucleus-nucleus cross
     # section, the participants and b-max then depend on this width only, and
