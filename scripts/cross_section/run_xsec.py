@@ -7,6 +7,13 @@ Run inside the production image, e.g.
     python3 scripts/cross_section/run_xsec.py --campaign a96 --points 1-1000 \
       --workers 40 --scratch SCRATCH
 
+A design that is not one of the named campaigns gives the path of its
+dictionaries instead, with {n} for the design point, and an output directory:
+
+    python3 scripts/cross_section/run_xsec.py --points 1-300 --workers 40 \
+      --dict-template 'DICTS/DesignPoint{n}/parameter_dictionary_design_point_{n}.py' \
+      --out-dir OUT --scratch SCRATCH
+
 Resumable: a point whose output file exists is skipped, and outputs are written
 to a temporary name and renamed, so a killed run never leaves a partial file.
 """
@@ -62,7 +69,11 @@ def work(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--campaign', choices=sorted(CAMPAIGNS), required=True)
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument('--campaign', choices=sorted(CAMPAIGNS))
+    src.add_argument('--dict-template', default=None,
+                     help='path of the parameter dictionaries with {n} for the '
+                     'design point; needs --out-dir')
     ap.add_argument('--points', required=True, help='e.g. 1-1000 or 1,5,9-12')
     ap.add_argument('--out-dir', default=None,
                     help='default /data/mluzum/cross_sections/<campaign>')
@@ -75,6 +86,14 @@ def main():
         ap.add_argument('--' + key.replace('_', '-'), type=type(value),
                         default=value)
     args = ap.parse_args()
+    if args.dict_template is not None:
+        if '{n}' not in args.dict_template:
+            ap.error('--dict-template needs {n} where the design point goes')
+        if args.out_dir is None:
+            ap.error('--dict-template needs --out-dir')
+        template = args.dict_template
+    else:
+        template = CAMPAIGNS[args.campaign]
     out_dir = args.out_dir or os.path.join('/data/mluzum/cross_sections',
                                            args.campaign, 'points')
     os.makedirs(out_dir, exist_ok=True)
@@ -86,8 +105,11 @@ def main():
         out_path = os.path.join(out_dir, f'dp{n:04d}.h5')
         if os.path.exists(out_path):
             continue
-        jobs.append((n, CAMPAIGNS[args.campaign].format(n=n), out_path,
-                     args.scratch, settings, log_path))
+        jobs.append((n, template.format(n=n), out_path, args.scratch,
+                     settings, log_path))
+    if (args.dict_template is not None and jobs
+            and not os.path.isfile(jobs[0][1])):
+        sys.exit(f'no dictionary at {jobs[0][1]}')
     print(f'{len(jobs)} points to do, {args.workers} workers, out {out_dir}',
           flush=True)
     with mp.Pool(args.workers, maxtasksperchild=1) as pool:
